@@ -96,10 +96,10 @@ BEGIN
     END IF;
     IF NOT v_punto.perimetral OR v_punto.sentido = 'salida' THEN
         RAISE EXCEPTION 'El kiosco solo se puede usar en un acceso de entrada al campus'
-            USING ERRCODE = 'GS030';
+            USING ERRCODE = 'GS040';
     END IF;
     IF v_dato = '' THEN
-        RAISE EXCEPTION 'Escriba su número de control' USING ERRCODE = 'GS031';
+        RAISE EXCEPTION 'Escriba su número de control' USING ERRCODE = 'GS041';
     END IF;
 
     -- 1. Identificar al alumno ------------------------------------------------

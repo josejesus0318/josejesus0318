@@ -406,4 +406,4 @@ def test_kiosco_acepta_el_qr_de_la_credencial(db):
 def test_kiosco_solo_en_accesos_de_entrada(db):
     with pytest.raises(psycopg.DatabaseError, match="acceso de entrada") as e:
         kiosco(db, "22301001", punto=3)                                          # Centro de Información
-    assert e.value.sqlstate == "GS030"
+    assert e.value.sqlstate == "GS040"
