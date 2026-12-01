@@ -75,6 +75,10 @@ def inicio():
             WHERE estado = 'vigente' AND vigencia_fin IS NOT NULL
               AND vigencia_fin < now() + interval '2 days'
             ORDER BY vigencia_fin LIMIT 6""")
+    try:                                            # requiere 10_reconocimiento_facial.sql
+        alertas_rostro = db.todos("SELECT * FROM vw_alertas_faciales ORDER BY fecha_hora DESC LIMIT 6")
+    except db.ErrorBD:
+        alertas_rostro = []
     hoy = db.uno("SELECT fecha_local(now()) AS d")["d"]
     return render_template("panel.html", resumen=resumen, presentes=presentes, movimientos=movimientos,
-                           por_tipo=por_tipo, alertas=alertas, hoy=hoy)
+                           por_tipo=por_tipo, alertas=alertas, alertas_rostro=alertas_rostro, hoy=hoy)

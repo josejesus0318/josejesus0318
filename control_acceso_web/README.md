@@ -96,6 +96,25 @@ No tienen NIP: en la caseta se registran en la pestaña **No. de control** solo 
 
 ---
 
+## Reconocimiento facial en el kiosco
+
+Cuando un alumno registra su entrada en el kiosco con la cámara encendida, el sistema **compara su rostro con la fotografía registrada**:
+
+1. Al presionar Enter, el kiosco toma el cuadro actual de la cámara.
+2. En el navegador, la librería [face-api](https://github.com/vladmandic/face-api) (incluida en `app/static/vendor/face-api`) detecta el rostro y calcula un descriptor de 128 números, tanto de la cámara como de la foto. Las imágenes no se envían ni se guardan.
+3. El navegador envía solo la **distancia** entre los dos descriptores a `/kiosco/verificacion`.
+4. `fn_registrar_verificacion` (PostgreSQL) decide el resultado con el umbral `facial_umbral` (0.50) y lo guarda en `verificaciones_faciales`, que no se puede modificar:
+   - **coincide:** ✔ Rostro verificado, con su porcentaje de similitud;
+   - **no_coincide:** ⚠ alerta roja para el guardia; también aparece en el **Panel** y en la **Bitácora**;
+   - **sin_rostro:** no se vio un rostro en la cámara;
+   - **sin_foto:** el alumno no tiene fotografía real.
+
+La entrada se registra en todos los casos: la verificación ayuda al guardia, no lo sustituye.
+
+**Alumnos del equipo para la demostración** (`11_alumnos_equipo.sql`): `10000001` Emily, `10000002` Jesús Alejandro, `10000003` Estrella, `10000004` José de Jesús y `10000005` Héctor Manuel, con su foto, sin NIP y con acceso a cualquier hora.
+
+---
+
 ## Kiosco de alumnos
 
 Hoy, en los accesos del ITVH hay una computadora donde el alumno teclea su número de control: aparece su perfil y el guardia revisa la credencial, pero **no se guarda nada**. El kiosco hace lo mismo y además registra la entrada.
@@ -151,7 +170,9 @@ control_acceso_web/
 │   ├── 06_procedimientos.sql  Procedimientos almacenados (CALL) que usa la aplicación
 │   ├── 07_kiosco.sql          Módulo del kiosco de alumnos (se puede aplicar sin borrar datos)
 │   ├── 08_datos_prueba.sql    Alumnos 20000001–20000005 para pruebas y contraseñas 12345678 (opcional)
-│   └── 09_acceso_por_numero.sql  Actualización: alumnos en la caseta solo con número de control
+│   ├── 09_acceso_por_numero.sql  Actualización: alumnos en la caseta solo con número de control
+│   ├── 10_reconocimiento_facial.sql  Verificación del rostro en el kiosco
+│   └── 11_alumnos_equipo.sql  Los 5 integrantes del equipo como alumnos, con foto (opcional)
 ├── app/
 │   ├── __init__.py            Configuración y registro de módulos
 │   ├── db.py                  Conexión y traducción de errores de PostgreSQL al español

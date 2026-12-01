@@ -460,3 +460,71 @@ def test_script_09_tiene_la_misma_funcion_que_02():
         i = t.index("-- REGISTRAR UN ACCESO")
         return t[i:t.index("$$;", t.index("CREATE OR REPLACE FUNCTION fn_registrar_acceso"))]
     assert funcion("02_funciones.sql") == funcion("09_acceso_por_numero.sql")
+
+
+# ------------------------------------------------------------------ reconocimiento facial (10_reconocimiento_facial.sql)
+def verificar(conn, id_registro, distancia, usuario=5):
+    return conn.execute("SELECT * FROM fn_registrar_verificacion(%s, %s, %s)", (id_registro, distancia, usuario)).fetchone()
+
+
+def test_verificacion_facial_resultados(db):
+    horario_24h(db)
+    db.execute("UPDATE configuracion SET valor = '0' WHERE clave = 'kiosco_segundos_repeticion'")
+    r = kiosco(db, "22301001")                                      # Andrea todavía no tiene foto
+    assert verificar(db, r["id_registro"], 0.3)["resultado"] == "sin_foto"
+    db.execute("INSERT INTO fotos_personas (id_persona, tipo_mime, datos) VALUES (1, 'image/jpeg', '\\xffd8ff00')")
+    casos = [(0.30, "coincide"), (0.80, "no_coincide"), (None, "sin_rostro")]
+    for distancia, esperado in casos:
+        v = verificar(db, kiosco(db, "22301001")["id_registro"], distancia)
+        assert v["resultado"] == esperado, (distancia, v)
+    sim = db.execute("SELECT distancia, similitud FROM verificaciones_faciales WHERE resultado IN ('coincide','no_coincide') "
+                     "ORDER BY distancia").fetchall()
+    assert sim[0]["similitud"] > 90 and sim[1]["similitud"] < 20       # 0.30 → ~95 %, 0.80 → ~5 %
+    b = db.execute("SELECT rostro FROM vw_bitacora WHERE id_persona = 1 AND rostro IS NOT NULL "
+                   "ORDER BY id_registro").fetchall()
+    assert [x["rostro"] for x in b] == ["sin_foto", "coincide", "no_coincide", "sin_rostro"]
+    assert db.execute("SELECT count(*) AS n FROM vw_alertas_faciales").fetchone()["n"] == 1
+
+
+def test_verificacion_facial_reglas(db):
+    horario_24h(db)
+    r = kiosco(db, "22301002")
+    verificar(db, r["id_registro"], 0.4)
+    with pytest.raises(psycopg.DatabaseError) as e:                  # una sola verificación por entrada
+        verificar(db, r["id_registro"], 0.4)
+    assert e.value.sqlstate == "GS053"
+    r2 = kiosco(db, "23301015")
+    with pytest.raises(psycopg.DatabaseError) as e:                  # otro equipo no puede verificarla
+        verificar(db, r2["id_registro"], 0.4, usuario=1)
+    assert e.value.sqlstate == "GS051"
+    caseta = registrar(db, "numero", "24301033", 1)                  # solo entradas del kiosco
+    with pytest.raises(psycopg.DatabaseError) as e:
+        verificar(db, caseta["id_registro"], 0.4)
+    assert e.value.sqlstate == "GS050"
+    viejo = db.execute("""INSERT INTO registro_accesos (fecha_hora, id_punto, id_persona, metodo, evento, resultado, id_usuario)
+                          VALUES (now() - interval '10 minutes', 1, 5, 'kiosco', 'entrada', 'permitido', 5)
+                          RETURNING id_registro""").fetchone()["id_registro"]
+    with pytest.raises(psycopg.DatabaseError) as e:                  # pasaron más de 5 minutos
+        verificar(db, viejo, 0.4)
+    assert e.value.sqlstate == "GS052"
+    with pytest.raises(psycopg.DatabaseError) as e:                  # no se puede alterar
+        db.execute("UPDATE verificaciones_faciales SET resultado = 'coincide'")
+    assert e.value.sqlstate == "GS001"
+
+
+def test_alumnos_del_equipo_con_foto(db):
+    sql_11 = (Path(__file__).resolve().parent.parent / "database" / "11_alumnos_equipo.sql").read_text(encoding="utf-8")
+    db.execute(sql_11)
+    db.execute(sql_11)                                                # se puede repetir
+    db.execute("SET search_path TO campus, public")
+    filas = db.execute("""SELECT a.numero_control, p.nombre_completo, f.tipo_mime, substr(f.datos, 1, 3) AS inicio
+                            FROM alumnos a JOIN vw_personas p USING (id_persona)
+                            JOIN fotos_personas f USING (id_persona)
+                           WHERE a.numero_control LIKE '1000000_' ORDER BY 1""").fetchall()
+    assert [f["nombre_completo"] for f in filas] == [
+        "Emily Alfonso De La Cruz", "Jesús Alejandro Almeida Sánchez", "Estrella Pérez Metelín",
+        "José de Jesús García Rubalcabar", "Héctor Manuel Bocanegra García"]
+    assert all(f["inicio"] == b"\xff\xd8\xff" for f in filas)            # JPEG válidos
+    r = kiosco(db, "10000004")
+    assert (r["resultado"], r["persona"]) == ("permitido", "José de Jesús García Rubalcabar")
+    assert registrar(db, "qr", "ITVH-10000005", 1)["persona"] == "Héctor Manuel Bocanegra García"

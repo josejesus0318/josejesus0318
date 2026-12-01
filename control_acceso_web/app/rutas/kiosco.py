@@ -63,6 +63,29 @@ def registrar():
     return r
 
 
+@bp.route("/verificacion", methods=["POST"])
+@requiere("kiosco")
+def verificacion():
+    """Guarda la verificación facial de una entrada: el navegador manda la distancia entre
+    el rostro de la cámara y la fotografía; PostgreSQL decide si coincide (fn_registrar_verificacion)."""
+    datos = request.get_json(silent=True) or {}
+    try:
+        id_registro = int(datos.get("id_registro"))
+        distancia = datos.get("distancia")
+        distancia = None if distancia is None else round(float(distancia), 3)
+    except (TypeError, ValueError):
+        return {"error": "Datos de verificación no válidos"}, 400
+    if distancia is not None and not 0 <= distancia <= 2:
+        return {"error": "Distancia fuera de rango"}, 400
+    try:
+        r = db.uno("SELECT * FROM fn_registrar_verificacion(%s, %s, %s)",
+                   (id_registro, distancia, session["id_usuario"]))
+    except db.ErrorBD as e:
+        return {"error": str(e)}, 400
+    return {"resultado": r["resultado"], "mensaje": r["mensaje"],
+            "similitud": float(r["similitud"]) if r["similitud"] is not None else None}
+
+
 @bp.route("/latido")
 @requiere("kiosco")
 def latido():

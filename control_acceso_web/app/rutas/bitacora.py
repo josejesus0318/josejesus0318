@@ -48,9 +48,10 @@ def lista():
     if a.get("formato") == "csv":
         return csv_respuesta(f"bitacora_{desde}_{hasta}.csv",
                              ["Fecha", "Hora", "Punto", "Persona", "Tipo", "Método", "Evento", "Resultado", "Motivo",
-                              "Operador"],
+                              "Operador", "Rostro", "Similitud %"],
                              [[r["fecha"], r["hora"], r["punto"], r["persona"], r["tipo"], r["metodo"], r["evento"],
-                               r["resultado"], r["motivo"], r["operador"]] for r in registros])
+                               r["resultado"], r["motivo"], r["operador"], r.get("rostro"), r.get("rostro_similitud")]
+                              for r in registros])
     puntos = db.todos("SELECT id_punto, nombre FROM puntos_acceso ORDER BY id_punto")
     return render_template("bitacora/lista.html", registros=registros, puntos=puntos, desde=desde, hasta=hasta,
                            f=a)

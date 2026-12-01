@@ -120,3 +120,17 @@ kbd { border: 1px solid var(--borde); border-bottom-width: 3px; border-radius: 5
   .k-reloj b { font-size: 1.6rem; }
   .k-pie { flex-direction: column; padding: .7rem 1rem; }
 }
+
+/* Reconocimiento facial ------------------------------------------------------------ */
+.k-facial { font-weight: 600; }
+.k-facial.listo { color: var(--ok); }
+.k-facial.error { color: var(--aviso); }
+.k-rostro { display: inline-flex; align-items: center; gap: .5rem; margin: .7rem 0 0 .6rem; padding: .4rem .9rem;
+            border-radius: 10px; font-size: 1.15rem; font-weight: 700; vertical-align: middle; }
+.k-rostro.verificando { background: var(--azul-claro); color: var(--azul); }
+.k-rostro.coincide { background: var(--ok-fondo); color: var(--ok); }
+.k-rostro.no_coincide { background: var(--mal); color: #fff; animation: k-parpadeo 1s ease-in-out 3; }
+.k-rostro.sin_rostro, .k-rostro.sin_foto, .k-rostro.no_disponible { background: var(--aviso-fondo); color: var(--aviso); }
+@keyframes k-parpadeo { 50% { opacity: .55; } }
+.k-resultado.permitido.alerta { border-color: var(--mal); background: #fffafa; }
+.alerta .k-progreso span { background: var(--mal); }

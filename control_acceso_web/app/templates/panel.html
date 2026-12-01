@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import resultado, metodo, estado_credencial with context %}
+{% from "macros.html" import resultado, metodo, estado_credencial, rostro with context %}
 {% block titulo %}Panel{% endblock %}
 {% block contenido %}
 <div class="encabezado">
@@ -29,7 +29,7 @@
         <tr>
           <td>{{ m.hora|hora }}{% if m.fecha != hoy %}<div class="tenue">{{ m.fecha|fecha }}</div>{% endif %}</td>
           <td>{{ m.persona }}<div class="tenue">{{ m.tipo ~ ' · ' if m.tipo }}{{ m.punto }}</div></td>
-          <td>{{ resultado(m) }} {{ metodo(m.metodo) }}{% if m.motivo %}<div class="tenue">{{ m.motivo }}</div>{% endif %}</td>
+          <td>{{ resultado(m) }} {{ metodo(m.metodo) }} {{ rostro(m) }}{% if m.motivo %}<div class="tenue">{{ m.motivo }}</div>{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>
@@ -52,6 +52,19 @@
       </table></div>
       {% else %}<p class="vacio">Nadie ha registrado entrada hoy.</p>{% endif %}
     </section>
+
+    {% if alertas_rostro %}
+    <section class="tarjeta" style="border-color:var(--mal)">
+      <h2>⚠ Rostros que no coincidieron hoy</h2>
+      <p class="tenue" style="margin-top:0">El kiosco registró la entrada, pero el rostro de la cámara no coincidió con la foto.</p>
+      {% for a in alertas_rostro %}
+        <div style="display:flex;justify-content:space-between;gap:1rem;padding:.35rem 0;border-bottom:1px solid var(--borde)">
+          <a href="{{ url_for('personas.detalle', id_persona=a.id_persona) }}">{{ a.persona }}</a>
+          <span class="tenue">{{ a.hora|hora }} · {{ a.rostro_similitud|round|int }} %</span>
+        </div>
+      {% endfor %}
+    </section>
+    {% endif %}
 
     {% if alertas %}
     <section class="tarjeta">

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import resultado, metodo with context %}
+{% from "macros.html" import resultado, metodo, rostro with context %}
 {% block titulo %}Bitácora{% endblock %}
 {% block contenido %}
 <div class="encabezado">
@@ -26,7 +26,7 @@
     <tr><td>{{ r.fecha|fecha }}<div class="tenue">{{ r.hora|hora }}</div></td>
         <td>{% if r.id_persona %}<a href="{{ url_for('personas.detalle', id_persona=r.id_persona) }}">{{ r.persona }}</a>{% else %}{{ r.persona }}{% endif %}
             <div class="tenue">{{ r.tipo or '' }}{% if r.dato_leido %} · leído: <span class="mono">{{ r.dato_leido }}</span>{% endif %}</div></td>
-        <td>{{ r.punto }}</td><td>{{ metodo(r.metodo) }}</td>
+        <td>{{ r.punto }}</td><td>{{ metodo(r.metodo) }} {{ rostro(r) }}</td>
         <td>{{ resultado(r) }}{% if r.motivo %}<div class="tenue">{{ r.motivo }}</div>{% endif %}</td>
         <td class="tenue">{{ r.operador or '—' }}</td></tr>
   {% else %}

@@ -15,6 +15,14 @@
   <span class="etiqueta azul">{{ {'qr': 'QR', 'numero': 'No. control', 'nip': 'NIP', 'manual': 'Manual', 'kiosco': 'Kiosco'}.get(m, m) }}</span>
 {%- endmacro %}
 
+{% macro rostro(r) -%}
+  {%- if r.rostro is defined and r.rostro -%}
+    {%- set e = {'coincide': ('Rostro ✔', 'ok'), 'no_coincide': ('Rostro no coincide', 'mal'),
+                 'sin_rostro': ('Sin rostro', 'aviso'), 'sin_foto': ('Sin foto', 'gris')}[r.rostro] -%}
+    <span class="etiqueta {{ e[1] }}" title="Reconocimiento facial{{ ' · ' ~ r.rostro_similitud|round|int ~ ' %' if r.rostro_similitud is not none }}">{{ e[0] }}{% if r.rostro_similitud is not none %} {{ r.rostro_similitud|round|int }} %{% endif %}</span>
+  {%- endif -%}
+{%- endmacro %}
+
 {% macro usos(c) -%}
   {%- if c.usos_maximos is none -%}Ilimitados
   {%- elif c.usos_maximos == 1 -%}Un solo uso {{ '(usado)' if c.usos_realizados else '(sin usar)' }}

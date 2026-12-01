@@ -17,7 +17,7 @@ import psycopg
 
 RAIZ = Path(__file__).resolve().parent.parent
 ARCHIVOS = ["01_esquema.sql", "02_funciones.sql", "03_vistas.sql", "04_datos.sql", "05_seguridad.sql",
-            "06_procedimientos.sql", "07_kiosco.sql"]
+            "06_procedimientos.sql", "07_kiosco.sql", "10_reconocimiento_facial.sql"]
 
 
 def leer_env(nombre: str) -> str | None:

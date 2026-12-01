@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import estado_credencial, resultado, metodo, usos, boton_estado with context %}
+{% from "macros.html" import estado_credencial, resultado, metodo, usos, boton_estado, rostro with context %}
 {% block titulo %}{{ p.nombre_completo }}{% endblock %}
 {% block contenido %}
 <div class="encabezado">
@@ -96,7 +96,7 @@
       <tbody>
       {% for r in accesos %}
         <tr><td>{{ r.fecha|fecha }}<div class="tenue">{{ r.hora|hora }}</div></td>
-            <td>{{ r.punto }}<div>{{ metodo(r.metodo) }}</div></td>
+            <td>{{ r.punto }}<div>{{ metodo(r.metodo) }} {{ rostro(r) }}</div></td>
             <td>{{ resultado(r) }}{% if r.motivo %}<div class="tenue">{{ r.motivo }}</div>{% endif %}</td></tr>
       {% endfor %}
       </tbody>

@@ -323,3 +323,24 @@ def test_mensajes_claros_y_sin_recortes(app):
     c.get("/admin/")
     assert "sin espacios" in c.post("/admin/usuarios/nuevo", usuario="juan perez", nombre="J", rol="consulta",
                                     password="abcdefgh1").text
+
+
+def test_kiosco_verificacion_facial(app):
+    c = Cliente(app, "kiosco")
+    c.get("/kiosco/")
+    assert "vendor/face-api/face-api.js" in c.get("/kiosco/").text
+    ent = c.c.post("/kiosco/registrar", json={"dato": "22301001", "punto": 1}, headers={"X-CSRF-Token": c.csrf}).get_json()
+    v = c.c.post("/kiosco/verificacion", json={"id_registro": ent["id_registro"], "distancia": 0.31},
+                 headers={"X-CSRF-Token": c.csrf}).get_json()
+    assert v["resultado"] == "sin_foto"                               # Andrea solo tiene imagen de ejemplo
+    malo = c.c.post("/kiosco/verificacion", json={"id_registro": "x"}, headers={"X-CSRF-Token": c.csrf})
+    assert malo.status_code == 400
+    fuera = c.c.post("/kiosco/verificacion", json={"id_registro": ent["id_registro"], "distancia": 7},
+                     headers={"X-CSRF-Token": c.csrf})
+    assert fuera.status_code == 400
+    otra = c.c.post("/kiosco/verificacion", json={"id_registro": ent["id_registro"], "distancia": 0.2},
+                    headers={"X-CSRF-Token": c.csrf}).get_json()
+    assert "ya tiene verificación" in otra["error"]
+    assert Cliente(app, "vigilancia").c.post("/kiosco/verificacion", json={}).status_code in (400, 403)
+    b = Cliente(app, "admin").get("/bitacora/")
+    assert "Sin foto" in b.text

@@ -42,11 +42,12 @@
 
     <div class="k-camara">
       <div class="k-camara-titulo">
-        <span>o muestra el código de tu credencial a la cámara</span>
-        <button type="button" id="btn-camara" class="k-boton-sec">Usar cámara</button>
+        <span>Mira a la cámara: tu rostro se compara con tu foto. También puedes mostrar el código de tu credencial.</span>
+        <button type="button" id="btn-camara" class="k-boton-sec">Encender cámara</button>
       </div>
       <div id="lector" class="k-lector"><div class="k-lector-vacio">Cámara apagada</div></div>
       <p id="estado-camara" class="k-ayuda"></p>
+      <p id="estado-facial" class="k-ayuda k-facial">Reconocimiento facial: cargando…</p>
     </div>
   </section>
 
@@ -55,7 +56,7 @@
       <h1>¡Bienvenido(a)!</h1>
       <ol>
         <li><b>1</b>Escribe tu número de control y presiona Enter.</li>
-        <li><b>2</b>Espera a que aparezca tu foto en la pantalla.</li>
+        <li><b>2</b>Mira a la cámara: tu rostro se compara con tu foto.</li>
         <li><b>3</b>Muestra tu credencial al personal de vigilancia.</li>
       </ol>
       <p class="k-nota">Tu entrada queda registrada en la bitácora del campus.</p>
@@ -69,6 +70,7 @@
       </div>
       <div class="k-datos">
         <div class="k-estado" id="estado"></div>
+        <div class="k-rostro oculto" id="rostro" role="status"></div>
         <h2 id="nombre"></h2>
         <dl>
           <dt>No. de control</dt><dd id="control" class="mono"></dd>
@@ -102,11 +104,14 @@
   window.KIOSCO = {
     registrar: "{{ url_for('kiosco.registrar') }}",
     latido: "{{ url_for('kiosco.latido') }}",
+    verificacion: "{{ url_for('kiosco.verificacion') }}",
+    modelos: "{{ url_for('static', filename='vendor/face-api/model') }}",
     punto: {{ punto.id_punto }},
     segundos: {{ segundos }}
   };
 </script>
 <script src="{{ url_for('static', filename='js/kiosco.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/face-api/face-api.js') }}" defer></script>
 {% else %}
 <script>
   (function reloj() {

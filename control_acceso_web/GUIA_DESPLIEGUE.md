@@ -79,6 +79,8 @@ Debe terminar con `>> Instalación terminada` y los totales: 16 personas, 21 cre
 > - `07_kiosco.sql`: kiosco de alumnos, fotografías y usuario `kiosco`.
 > - `08_datos_prueba.sql` (opcional): alumnos de prueba 20000001 a 20000005 y contraseñas `12345678`.
 > - `09_acceso_por_numero.sql`: alumnos en la caseta solo con número de control, sin NIP.
+> - `10_reconocimiento_facial.sql`: verificación del rostro en el kiosco.
+> - `11_alumnos_equipo.sql` (opcional): los 5 integrantes del equipo como alumnos, con foto.
 
 > Cualquiera de las dos opciones **borra y vuelve a crear** el esquema `campus`. Úsenlas solo para instalar o para regresar a los datos de demostración.
 
