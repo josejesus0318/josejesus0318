@@ -181,7 +181,7 @@ control_acceso_web/
 │   ├── templates/             Pantallas HTML
 │   └── static/                CSS, JavaScript y librerías QR
 ├── herramientas/instalar_bd.py  Instala la base sin psql (útil en Windows)
-└── pruebas/                   52 pruebas automáticas (base de datos y web)
+└── pruebas/                   62 pruebas automáticas (base de datos y web)
 ```
 
 Para **agregar una función nueva**:
@@ -224,17 +224,22 @@ set TEST_DATABASE_URL=postgresql://...      # una base de PRUEBA: se borra en ca
 .venv\Scripts\python.exe -m pytest pruebas -v
 ```
 
-Son 52 pruebas en total:
-- **26 de reglas en PostgreSQL:**
+Son 62 pruebas en total:
+- **33 de reglas en PostgreSQL:**
   - horarios, un solo uso, vencidos y pases genéricos;
   - NIP con bloqueo y registro manual;
   - dos lectores al mismo tiempo, bitácora inmutable y rol de mínimo privilegio;
   - los cuatro procedimientos almacenados;
-  - kiosco: solo entradas, solo alumnos, doble registro, reglas de acceso y QR de la credencial.
-- **26 de la aplicación web:**
+  - kiosco: solo entradas, solo alumnos, doble registro, reglas de acceso y QR de la credencial;
+  - alumnos de prueba y del equipo, registro por número de control sin NIP;
+  - reconocimiento facial: resultados, similitud, reglas e inmutabilidad.
+- **29 de la aplicación web:**
   - permisos por rol, CSRF y caseta;
   - altas, pases y cupo de eventos;
   - auditoría, horarios y CSV;
-  - pantalla y permisos del kiosco, foto de ejemplo y subida de fotografías.
+  - pantalla y permisos del kiosco, foto de ejemplo y subida de fotografías;
+  - verificación facial, mensajes de error claros y datos demasiado largos.
 
-**Pendiente de probar en sus computadoras:** la cámara real. En el entorno de desarrollo no había cámara, así que la lectura del QR se probó tecleando el código.
+El reconocimiento facial también se probó de punta a punta con una cámara simulada que mostraba la foto de cada integrante: su propio número dio "coincide" y el de otro integrante, "no coincide".
+
+**Pendiente de probar en sus computadoras:** la cámara real.
