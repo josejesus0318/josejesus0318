@@ -1,4 +1,4 @@
-"""Caseta de vigilancia: lector QR con la cámara, NIP y registro manual."""
+"""Caseta de vigilancia: lector QR con la cámara, número de control, NIP y registro manual."""
 from __future__ import annotations
 
 from flask import Blueprint, render_template, request, session
@@ -24,7 +24,7 @@ def inicio():
 def registrar():
     datos = request.get_json(silent=True) or {}
     metodo = datos.get("metodo")
-    if metodo not in ("qr", "nip", "manual"):
+    if metodo not in ("qr", "numero", "nip", "manual"):
         return {"error": "Método no válido"}, 400
     try:
         punto = int(datos.get("punto"))

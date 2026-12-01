@@ -78,6 +78,7 @@ Debe terminar con `>> Instalación terminada` y los totales: 16 personas, 21 cre
 > - `06_procedimientos.sql`: procedimientos almacenados.
 > - `07_kiosco.sql`: kiosco de alumnos, fotografías y usuario `kiosco`.
 > - `08_datos_prueba.sql` (opcional): alumnos de prueba 20000001 a 20000005 y contraseñas `12345678`.
+> - `09_acceso_por_numero.sql`: alumnos en la caseta solo con número de control, sin NIP.
 
 > Cualquiera de las dos opciones **borra y vuelve a crear** el esquema `campus`. Úsenlas solo para instalar o para regresar a los datos de demostración.
 
@@ -133,7 +134,8 @@ En la aplicación, vayan a **Administración → Usuarios de la aplicación**:
 4. Con **Usar cámara**, muestren el QR de la credencial de un alumno.
 
 **Para probar otros casos:**
-- **NIP:** pestaña **No. control + NIP**, número `22301001` y NIP `1234`.
+- **Número de control (alumnos, sin NIP):** pestaña **No. de control**, número `22301001`.
+- **Docentes y personal:** pestaña **Empleado + NIP**, número `D1045` y NIP `1234`.
 - **Pase de un solo uso:** en **Pase de visita / proveedor**, creen un pase y léanlo dos veces para registrar entrada y salida. A la tercera lectura dice *"Pase de un solo uso ya utilizado"*.
 - **Horario:** fuera del horario del perfil (por ejemplo, un alumno en domingo) dice *"Fuera del horario permitido"*.
 

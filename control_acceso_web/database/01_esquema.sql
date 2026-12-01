@@ -216,13 +216,13 @@ CREATE TABLE registro_accesos (
     id_punto       SMALLINT    NOT NULL REFERENCES puntos_acceso(id_punto),
     id_credencial  INT         REFERENCES credenciales(id_credencial),
     id_persona     INT         REFERENCES personas(id_persona),
-    metodo         VARCHAR(6)  NOT NULL,             -- qr | nip | manual
+    metodo         VARCHAR(6)  NOT NULL,             -- qr | numero | nip | manual | kiosco
     evento         VARCHAR(7),                       -- entrada | salida (NULL si se negó)
     resultado      VARCHAR(9)  NOT NULL,             -- permitido | denegado
     motivo         VARCHAR(120),
     dato_leido     VARCHAR(60),                      -- lo que se leyó cuando no coincide nada
     id_usuario     INT         REFERENCES usuarios(id_usuario),   -- quién operó la caseta
-    CONSTRAINT ck_reg_metodo    CHECK (metodo IN ('qr', 'nip', 'manual')),
+    CONSTRAINT ck_reg_metodo    CHECK (metodo IN ('qr', 'numero', 'nip', 'manual')),
     CONSTRAINT ck_reg_evento    CHECK (evento IS NULL OR evento IN ('entrada', 'salida')),
     CONSTRAINT ck_reg_resultado CHECK (resultado IN ('permitido', 'denegado')),
     CONSTRAINT ck_reg_permitido CHECK (resultado = 'denegado' OR evento IS NOT NULL)

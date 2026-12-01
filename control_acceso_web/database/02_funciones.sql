@@ -172,7 +172,8 @@ $$;
 -- -----------------------------------------------------------------------------
 -- REGISTRAR UN ACCESO
 --   p_metodo  'qr'     → p_dato = contenido del QR (token)
---             'nip'    → p_dato = número de control o de empleado, p_nip = NIP
+--             'numero' → p_dato = número de control de un ALUMNO, sin NIP
+--             'nip'    → p_dato = número de empleado (docentes y personal) o de control, p_nip = NIP
 --             'manual' → p_dato = id_persona (el vigilante identificó a la persona)
 --   p_punto   punto de acceso donde ocurre
 --   p_usuario usuario de la aplicación que opera la caseta (puede ser NULL)
@@ -217,7 +218,7 @@ DECLARE
     v_dentro   BOOLEAN := FALSE;
     v_grupal   BOOLEAN := FALSE;
 BEGIN
-    IF p_metodo NOT IN ('qr', 'nip', 'manual') THEN
+    IF p_metodo NOT IN ('qr', 'numero', 'nip', 'manual') THEN
         RAISE EXCEPTION 'Método de acceso no válido: %', p_metodo USING ERRCODE = 'GS002';
     END IF;
 
@@ -231,6 +232,26 @@ BEGIN
         SELECT * INTO v_cred FROM credenciales WHERE token = upper(v_dato) FOR UPDATE;
         IF NOT FOUND THEN
             v_motivo := 'Código QR no registrado';
+        END IF;
+
+    ELSIF p_metodo = 'numero' THEN
+        -- Alumnos: basta con el número de control (el vigilante revisa a la persona).
+        -- Docentes y personal siguen entrando con número de empleado y NIP.
+        SELECT a.id_persona INTO v_id_pers FROM alumnos a WHERE a.numero_control = upper(v_dato);
+        IF v_id_pers IS NULL THEN
+            v_motivo := CASE
+                WHEN EXISTS (SELECT 1 FROM empleados e WHERE e.numero_empleado = upper(v_dato))
+                    THEN 'Docentes y personal: registren su acceso con número de empleado y NIP'
+                ELSE 'Número de control no registrado' END;
+        ELSE
+            -- La credencial más adecuada: primero la vigente, luego la más reciente
+            SELECT c.* INTO v_cred FROM credenciales c
+             WHERE c.id_persona = v_id_pers
+             ORDER BY (estado_credencial(c, v_ahora) = 'vigente') DESC, c.id_credencial DESC
+             LIMIT 1 FOR UPDATE;
+            IF NOT FOUND THEN
+                v_motivo := 'El alumno no tiene credencial registrada';
+            END IF;
         END IF;
 
     ELSIF p_metodo = 'nip' THEN

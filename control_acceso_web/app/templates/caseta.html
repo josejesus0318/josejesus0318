@@ -3,7 +3,7 @@
 {% block titulo %}Caseta{% endblock %}
 {% block contenido %}
 <div class="encabezado">
-  <div><h1>Caseta de vigilancia</h1><p class="sub">Registre entradas y salidas con QR, NIP o de forma manual.</p></div>
+  <div><h1>Caseta de vigilancia</h1><p class="sub">Registre entradas y salidas con QR, número de control (alumnos), NIP (personal) o de forma manual.</p></div>
   <div class="campo" style="min-width:260px">
     <label for="punto">Punto de acceso</label>
     <select id="punto">
@@ -19,7 +19,8 @@
     <div class="pestanas" role="tablist">
       <button type="button" class="activa" data-pestana="camara">Cámara (QR)</button>
       <button type="button" data-pestana="codigo">Teclear código</button>
-      <button type="button" data-pestana="nip">No. control + NIP</button>
+      <button type="button" data-pestana="control">No. de control</button>
+      <button type="button" data-pestana="nip">Empleado + NIP</button>
       <button type="button" data-pestana="manual">Manual</button>
     </div>
 
@@ -40,12 +41,21 @@
       <button class="btn primario" style="margin-top:.8rem">Registrar</button>
     </form>
 
+    <form data-panel="control" class="oculto" id="form-control" autocomplete="off">
+      <div class="campo">
+        <label for="control">Número de control del alumno</label>
+        <input id="control" class="mono" required inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="Ej. 20000001">
+        <span class="ayuda">Solo números. Los alumnos no necesitan NIP: revise que la persona coincida con su nombre.</span>
+      </div>
+      <button class="btn primario" style="margin-top:.8rem">Registrar</button>
+    </form>
+
     <form data-panel="nip" class="oculto" id="form-nip" autocomplete="off">
       <div class="campos">
-        <div class="campo"><label for="numero">Número de control o de empleado</label><input id="numero" required inputmode="text"></div>
+        <div class="campo"><label for="numero">Número de empleado</label><input id="numero" required inputmode="text"></div>
         <div class="campo"><label for="nip">NIP</label><input id="nip" type="password" inputmode="numeric" maxlength="6" required></div>
       </div>
-      <p class="ayuda">Para quien olvidó su credencial: entra con su número y su NIP personal.</p>
+      <p class="ayuda">Docentes y personal que olvidaron su credencial: número de empleado y NIP personal.</p>
       <button class="btn primario">Registrar</button>
     </form>
 

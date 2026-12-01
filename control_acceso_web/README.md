@@ -1,6 +1,6 @@
 # Control de Acceso Campus ITVH – Aplicación web
 
-Sistema web de control de acceso y bitácora para el **Instituto Tecnológico de Villahermosa**. Registra entradas y salidas de alumnos, docentes, personal, proveedores y visitantes con **código QR, NIP o registro manual**, y emite pases con caducidad, de un solo uso o para eventos.
+Sistema web de control de acceso y bitácora para el **Instituto Tecnológico de Villahermosa**. Registra entradas y salidas de alumnos, docentes, personal, proveedores y visitantes con **código QR, número de control (alumnos), NIP (personal) o registro manual**, y emite pases con caducidad, de un solo uso o para eventos.
 
 - **Aplicación:** Python + Flask.
 - **Base de datos:** PostgreSQL. Las reglas de acceso viven en la base de datos.
@@ -16,7 +16,7 @@ Sistema web de control de acceso y bitácora para el **Instituto Tecnológico de
 |---|---|
 | **Acceso programado** | Cada **perfil** (Alumno, Docente, Proveedor…) tiene un **horario**: franjas por día con hora de inicio y fin, por ejemplo *Alumnos: L–V 06:30–21:30 y sábado 07:00–15:00*. Un pase puede tener un horario propio distinto al de su perfil. Fuera de horario se niega la **entrada**; la salida siempre se permite. |
 | **Llegada y salida** | La caseta decide sola si es entrada o salida. **Llegadas y salidas** muestra por persona y por día la primera entrada, la última salida y el tiempo en el campus, y se puede descargar en CSV. |
-| **Ingreso sin QR** | Hay dos alternativas al QR: **No. de control o de empleado + NIP**, para quien olvidó la credencial, y **registro manual**, en el que el vigilante busca a la persona y verifica su identificación. Las dos aplican las mismas reglas y la bitácora guarda el método usado. |
+| **Ingreso sin QR** | Hay tres alternativas al QR: los **alumnos** entran solo con su **número de control** (sin NIP); **docentes y personal** usan **número de empleado + NIP**; y **registro manual**, en el que el vigilante busca a la persona y verifica su identificación. Las dos aplican las mismas reglas y la bitácora guarda el método usado. |
 | **QR de visita o proveedor con caducidad** | **Pase de visita / proveedor** registra en un paso a la persona, su visita, el anfitrión y un QR con fecha y hora de inicio y de fin. |
 | **Activar y desactivar** | Hay un botón para credenciales, personas, puntos de acceso y usuarios. Dar de baja a una persona desactiva sus credenciales (trigger). Si un QR se pierde, se genera uno nuevo y el anterior deja de servir. Cada cambio queda en la **auditoría** con el usuario que lo hizo. |
 | **QR de un solo uso** | `usos_maximos = 1`. La entrada consume el uso y la salida no. Si dos casetas leen el mismo pase a la vez, `SELECT … FOR UPDATE` garantiza que solo una lo acepte. |
@@ -43,7 +43,7 @@ Sistema web de control de acceso y bitácora para el **Instituto Tecnológico de
 | Procedimiento | `sp_generar_pases_evento` | **Alta masiva:** pases genéricos respetando el cupo (`FOR UPDATE`) | Eventos → Generar |
 | Procedimiento | `sp_cambiar_estado_credencial` | **Modificación:** activar o desactivar un QR | Botón Activar/Desactivar |
 | Procedimiento | `sp_baja_persona` | **Baja lógica:** nunca se borra a nadie | Personas → Dar de baja |
-| Función | `fn_registrar_acceso` | **Consulta + alta:** valida reglas y registra entrada/salida | Caseta (QR, NIP, manual) |
+| Función | `fn_registrar_acceso` | **Consulta + alta:** valida reglas y registra entrada/salida | Caseta (QR, número de control, NIP, manual) |
 | Función | `fn_kiosco_registrar` | **Consulta + alta:** identifica al alumno, valida reglas y registra su entrada | Kiosco de alumnos |
 | Función | `fn_login` | Verifica la contraseña cifrada (bcrypt) | Iniciar sesión |
 | Funciones | `horario_permite`, `estado_credencial`, `fecha_local` | Reglas de horario y estado | Validaciones y vistas |
@@ -61,7 +61,7 @@ Python llama a estos objetos con psycopg (`CALL …` y `SELECT … FROM fn_…`)
 |---|---|---|
 | **Panel** | Personas dentro del campus, entradas, salidas y accesos denegados de hoy, y pases por vencer | Todos |
 | **Kiosco de alumnos** | Pantalla completa para la computadora del acceso: número de control o cámara, foto del alumno y resultado en verde o rojo | Kiosco, admin |
-| **Caseta / Lector QR** | Cámara del celular o la computadora, código tecleado o lector USB, NIP y registro manual. Resultado en verde o rojo con sonido | Vigilancia, admin |
+| **Caseta / Lector QR** | Cámara del celular o la computadora, código tecleado o lector USB, número de control (alumnos), NIP (personal) y registro manual. Resultado en verde o rojo con sonido | Vigilancia, admin |
 | **Personas** | Alta y edición de alumnos, docentes, personal, proveedores y visitantes; historial y asistencia de cada persona | Recepción, admin (los demás solo consultan) |
 | **Credenciales** | QR personales y genéricos: vigencia, horario, usos, NIP, activar y desactivar, impresión de gafetes de 86 × 54 mm y descarga del QR | Recepción, admin; vigilancia puede activar y desactivar |
 | **Pase de visita / proveedor** | Alta rápida con caducidad y opción de un solo uso | Recepción, admin |
@@ -92,7 +92,7 @@ Los datos de demostración son ficticios:
 | `20000004` | Denegado: fuera del horario permitido |
 | `20000005` | Denegado: credencial vencida |
 
-Todos tienen NIP `1234` y su QR se puede teclear en la caseta como `ITVH-20000001` … `ITVH-20000005`. Usen el **Acceso principal (peatonal)**: los alumnos no tienen permiso en el vehicular. El script también cambia a `12345678` la contraseña de los usuarios que todavía tenían `Campus#2026`. Antes de usar el sistema en serio, cambien esas contraseñas.
+No tienen NIP: en la caseta se registran en la pestaña **No. de control** solo con su número, igual que en el kiosco. Su QR se puede teclear en la caseta como `ITVH-20000001` … `ITVH-20000005`. Usen el **Acceso principal (peatonal)**: los alumnos no tienen permiso en el vehicular. El script también cambia a `12345678` la contraseña de los usuarios que todavía tenían `Campus#2026`. Antes de usar el sistema en serio, cambien esas contraseñas.
 
 ---
 
@@ -150,7 +150,8 @@ control_acceso_web/
 │   ├── 05_seguridad.sql       Rol app_campus de mínimo privilegio
 │   ├── 06_procedimientos.sql  Procedimientos almacenados (CALL) que usa la aplicación
 │   ├── 07_kiosco.sql          Módulo del kiosco de alumnos (se puede aplicar sin borrar datos)
-│   └── 08_datos_prueba.sql    Alumnos 20000001–20000005 para pruebas y contraseñas 12345678 (opcional)
+│   ├── 08_datos_prueba.sql    Alumnos 20000001–20000005 para pruebas y contraseñas 12345678 (opcional)
+│   └── 09_acceso_por_numero.sql  Actualización: alumnos en la caseta solo con número de control
 ├── app/
 │   ├── __init__.py            Configuración y registro de módulos
 │   ├── db.py                  Conexión y traducción de errores de PostgreSQL al español

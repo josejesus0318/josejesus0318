@@ -10,7 +10,8 @@
 --   20000004     Prueba 04 Fuera de Horario          Denegado: fuera del horario permitido
 --   20000005     Prueba 05 Credencial Vencida        Denegado: credencial vencida
 --
---   * Todos tienen NIP 1234 (caseta → pestaña "No. control + NIP").
+--   * No tienen NIP: en la caseta se registran solo con su número de control
+--     (pestaña "No. de control"), igual que en el kiosco.
 --   * Todos pueden usar el Acceso principal (peatonal); los alumnos no tienen
 --     permiso en el Acceso vehicular.
 --   * La credencial de 20000003 se deja activa a propósito: así se comprueba que
@@ -74,14 +75,14 @@ BEGIN
         END IF;
 
         -- Su credencial, con un código QR fácil de teclear: ITVH-<número de control>
-        INSERT INTO credenciales (token, tipo, id_persona, id_perfil, nip_hash)
-        VALUES ('ITVH-' || r.control, 'personal', v_persona, v_perfil, cifrar('1234'))
+        INSERT INTO credenciales (token, tipo, id_persona, id_perfil)
+        VALUES ('ITVH-' || r.control, 'personal', v_persona, v_perfil)
         ON CONFLICT (token) DO NOTHING;
 
         UPDATE credenciales
            SET activa          = r.cred_activa,
                id_persona      = v_persona,
-               nip_hash        = cifrar('1234'),
+               nip_hash        = NULL,                 -- sin NIP
                id_horario      = CASE r.horario WHEN 'nunca' THEN v_nunca ELSE v_24h END,
                vigencia_inicio = CASE WHEN r.vencida THEN now() - interval '180 days'
                                       ELSE now() - interval '1 day' END,

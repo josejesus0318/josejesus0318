@@ -136,7 +136,7 @@ SELECT
     count(*) FILTER (WHERE resultado = 'permitido' AND evento = 'salida')         AS salidas,
     count(*) FILTER (WHERE resultado = 'denegado')                                AS denegados,
     count(*) FILTER (WHERE resultado = 'permitido' AND metodo = 'qr')             AS por_qr,
-    count(*) FILTER (WHERE resultado = 'permitido' AND metodo = 'nip')            AS por_nip,
+    count(*) FILTER (WHERE resultado = 'permitido' AND metodo IN ('numero', 'nip')) AS por_nip,
     count(*) FILTER (WHERE resultado = 'permitido' AND metodo = 'manual')         AS manuales
   FROM registro_accesos
  WHERE fecha_local(fecha_hora) = fecha_local(now());

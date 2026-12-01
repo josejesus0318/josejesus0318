@@ -427,7 +427,36 @@ def test_datos_de_prueba_cubren_cada_caso(db):
         assert r["resultado"] == resultado and r["mensaje"].startswith(mensaje), (control, r)
     # En la caseta, con QR fácil de teclear y con NIP 1234
     assert registrar(db, "qr", "ITVH-20000003", 1)["mensaje"] == "Persona dada de baja"
-    assert registrar(db, "nip", "20000004", 1, nip="1234")["mensaje"] == "Fuera del horario permitido"
+    assert registrar(db, "numero", "20000004", 1)["mensaje"] == "Fuera del horario permitido"
+    assert db.execute("SELECT count(*) AS n FROM credenciales WHERE token LIKE 'ITVH-2000000_' "
+                      "AND nip_hash IS NOT NULL").fetchone()["n"] == 0          # sin NIP
     # Contraseñas de demostración cambiadas a 12345678
     assert db.execute("SELECT count(*) AS n FROM usuarios WHERE password_hash = crypt('12345678', password_hash)"
                       ).fetchone()["n"] == 5
+
+
+# ------------------------------------------------------------------ alumnos solo con número de control
+def test_alumno_entra_y_sale_solo_con_numero_de_control(db):
+    horario_24h(db)
+    r = registrar(db, "numero", "22301001", 1)                    # sin NIP
+    assert (r["resultado"], r["evento"], r["persona"]) == ("permitido", "entrada", "Andrea Guadalupe Hernández Cruz")
+    assert registrar(db, "numero", "22301001", 1)["evento"] == "salida"
+    assert db.execute("SELECT metodo FROM registro_accesos ORDER BY id_registro DESC LIMIT 1"
+                      ).fetchone()["metodo"] == "numero"
+    assert registrar(db, "numero", "21301120", 1)["mensaje"] == "Credencial desactivada"   # mismas reglas
+    assert registrar(db, "numero", "99999999", 1)["mensaje"] == "Número de control no registrado"
+
+
+def test_docentes_siguen_con_numero_de_empleado_y_nip(db):
+    horario_24h(db)
+    assert registrar(db, "numero", "D1045", 1)["mensaje"].startswith("Docentes y personal")
+    assert registrar(db, "nip", "D1045", 1, nip="1234")["resultado"] == "permitido"
+
+
+def test_script_09_tiene_la_misma_funcion_que_02():
+    base = Path(__file__).resolve().parent.parent / "database"
+    def funcion(nombre):
+        t = (base / nombre).read_text(encoding="utf-8")
+        i = t.index("-- REGISTRAR UN ACCESO")
+        return t[i:t.index("$$;", t.index("CREATE OR REPLACE FUNCTION fn_registrar_acceso"))]
+    assert funcion("02_funciones.sql") == funcion("09_acceso_por_numero.sql")

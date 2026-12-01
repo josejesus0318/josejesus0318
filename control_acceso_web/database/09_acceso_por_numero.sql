@@ -1,0 +1,298 @@
+-- =============================================================================
+-- Control de Acceso Campus ITVH  ·  09_acceso_por_numero.sql
+-- ACTUALIZACIÓN: los ALUMNOS registran su acceso en la caseta solo con su número
+-- de control, sin NIP (método 'numero'). Docentes y personal no cambian: siguen
+-- usando número de empleado y NIP.
+--
+-- Solo es necesario en una base que ya estaba instalada (por ejemplo, en Neon):
+-- agrega el método 'numero' a la bitácora y actualiza fn_registrar_acceso.
+-- Las instalaciones nuevas ya lo incluyen en 01, 02 y 07. No borra datos.
+-- En Neon: SQL Editor → pegar este archivo → Run.
+-- =============================================================================
+SET search_path TO campus, public;
+
+ALTER TABLE registro_accesos DROP CONSTRAINT IF EXISTS ck_reg_metodo;
+ALTER TABLE registro_accesos ADD CONSTRAINT ck_reg_metodo
+    CHECK (metodo IN ('qr', 'numero', 'nip', 'manual', 'kiosco'));
+
+-- -----------------------------------------------------------------------------
+-- REGISTRAR UN ACCESO
+--   p_metodo  'qr'     → p_dato = contenido del QR (token)
+--             'numero' → p_dato = número de control de un ALUMNO, sin NIP
+--             'nip'    → p_dato = número de empleado (docentes y personal) o de control, p_nip = NIP
+--             'manual' → p_dato = id_persona (el vigilante identificó a la persona)
+--   p_punto   punto de acceso donde ocurre
+--   p_usuario usuario de la aplicación que opera la caseta (puede ser NULL)
+--
+-- Decide si es entrada o salida, valida todas las reglas, consume el uso del
+-- pase y deja el registro en la bitácora, todo en la misma transacción.
+-- La credencial se bloquea con FOR UPDATE: si dos lectores reciben el mismo
+-- pase de un solo uso al mismo tiempo, solo uno lo acepta.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_registrar_acceso(
+    p_metodo  TEXT,
+    p_dato    TEXT,
+    p_punto   INT,
+    p_nip     TEXT DEFAULT NULL,
+    p_usuario INT  DEFAULT NULL)
+RETURNS TABLE (
+    resultado       TEXT,      -- permitido | denegado | repetido
+    evento          TEXT,      -- entrada | salida | NULL
+    mensaje         TEXT,
+    persona         TEXT,
+    tipo            TEXT,
+    detalle         TEXT,
+    usos_restantes  INT,
+    id_registro     BIGINT)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus, public AS $$
+DECLARE
+    v_ahora    TIMESTAMPTZ := now();
+    v_dato     TEXT := left(trim(coalesce(p_dato, '')), 60);
+    v_punto    campus.puntos_acceso;
+    v_cred     campus.credenciales;
+    v_persona  campus.personas;
+    v_id_pers  INT;
+    v_ultimo   campus.registro_accesos;
+    v_evento   TEXT;
+    v_motivo   TEXT;
+    v_horario  INT;
+    v_nombre   TEXT;
+    v_tipo     TEXT;
+    v_detalle  TEXT;
+    v_id_reg   BIGINT;
+    v_fallos   INT;
+    v_dentro   BOOLEAN := FALSE;
+    v_grupal   BOOLEAN := FALSE;
+BEGIN
+    IF p_metodo NOT IN ('qr', 'numero', 'nip', 'manual') THEN
+        RAISE EXCEPTION 'Método de acceso no válido: %', p_metodo USING ERRCODE = 'GS002';
+    END IF;
+
+    SELECT * INTO v_punto FROM puntos_acceso WHERE id_punto = p_punto;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'El punto de acceso % no existe', p_punto USING ERRCODE = 'GS003';
+    END IF;
+
+    -- 1. Identificar la credencial según el método ---------------------------
+    IF p_metodo = 'qr' THEN
+        SELECT * INTO v_cred FROM credenciales WHERE token = upper(v_dato) FOR UPDATE;
+        IF NOT FOUND THEN
+            v_motivo := 'Código QR no registrado';
+        END IF;
+
+    ELSIF p_metodo = 'numero' THEN
+        -- Alumnos: basta con el número de control (el vigilante revisa a la persona).
+        -- Docentes y personal siguen entrando con número de empleado y NIP.
+        SELECT a.id_persona INTO v_id_pers FROM alumnos a WHERE a.numero_control = upper(v_dato);
+        IF v_id_pers IS NULL THEN
+            v_motivo := CASE
+                WHEN EXISTS (SELECT 1 FROM empleados e WHERE e.numero_empleado = upper(v_dato))
+                    THEN 'Docentes y personal: registren su acceso con número de empleado y NIP'
+                ELSE 'Número de control no registrado' END;
+        ELSE
+            -- La credencial más adecuada: primero la vigente, luego la más reciente
+            SELECT c.* INTO v_cred FROM credenciales c
+             WHERE c.id_persona = v_id_pers
+             ORDER BY (estado_credencial(c, v_ahora) = 'vigente') DESC, c.id_credencial DESC
+             LIMIT 1 FOR UPDATE;
+            IF NOT FOUND THEN
+                v_motivo := 'El alumno no tiene credencial registrada';
+            END IF;
+        END IF;
+
+    ELSIF p_metodo = 'nip' THEN
+        SELECT id_persona INTO v_id_pers FROM (
+            SELECT id_persona FROM alumnos   WHERE numero_control  = upper(v_dato)
+            UNION ALL
+            SELECT id_persona FROM empleados WHERE numero_empleado = upper(v_dato)) x
+        LIMIT 1;
+        IF v_id_pers IS NULL THEN
+            v_motivo := 'Número de control o de empleado no registrado';
+        ELSE
+            SELECT * INTO v_cred FROM credenciales c
+             WHERE c.id_persona = v_id_pers AND c.nip_hash IS NOT NULL
+             ORDER BY c.activa DESC, c.id_credencial DESC
+             LIMIT 1 FOR UPDATE;
+            IF NOT FOUND THEN
+                v_motivo := 'La persona no tiene NIP asignado';
+            ELSE
+                SELECT count(*) INTO v_fallos FROM registro_accesos r
+                 WHERE r.id_credencial = v_cred.id_credencial
+                   AND r.motivo = 'NIP incorrecto'
+                   AND r.fecha_hora > v_ahora - interval '15 minutes';
+                IF v_fallos >= config_int('intentos_nip', 5) THEN
+                    v_motivo := 'NIP bloqueado por intentos fallidos (espere 15 minutos)';
+                ELSIF p_nip IS NULL OR public.crypt(p_nip, v_cred.nip_hash) <> v_cred.nip_hash THEN
+                    v_motivo := 'NIP incorrecto';
+                END IF;
+            END IF;
+        END IF;
+
+    ELSE  -- manual
+        IF v_dato !~ '^\d+$' THEN
+            RAISE EXCEPTION 'Para el registro manual indique el id de la persona' USING ERRCODE = 'GS004';
+        END IF;
+        v_id_pers := v_dato::int;
+        PERFORM 1 FROM personas WHERE id_persona = v_id_pers;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'La persona % no existe', v_id_pers USING ERRCODE = 'GS004';
+        END IF;
+        -- La credencial más adecuada: primero la vigente, luego la más reciente
+        SELECT c.* INTO v_cred FROM credenciales c
+         WHERE c.id_persona = v_id_pers
+         ORDER BY (estado_credencial(c, v_ahora) = 'vigente') DESC, c.id_credencial DESC
+         LIMIT 1 FOR UPDATE;
+        IF NOT FOUND THEN
+            v_motivo := 'La persona no tiene credencial; registre una visita o pase';
+        END IF;
+    END IF;
+
+    -- Datos de la persona o del pase genérico
+    v_id_pers := coalesce(v_cred.id_persona, v_id_pers);
+    IF v_id_pers IS NOT NULL THEN
+        SELECT * INTO v_persona FROM personas WHERE id_persona = v_id_pers;
+        v_nombre  := concat_ws(' ', v_persona.nombre, v_persona.apellido_paterno, v_persona.apellido_materno);
+        SELECT t.nombre INTO v_tipo FROM tipos_persona t WHERE t.id_tipo = v_persona.id_tipo;
+        v_detalle := identificador_persona(v_id_pers);
+    ELSIF v_cred.id_credencial IS NOT NULL THEN
+        v_nombre  := v_cred.descripcion;
+        v_tipo    := 'Pase genérico';
+        v_detalle := (SELECT e.nombre FROM eventos e WHERE e.id_evento = v_cred.id_evento);
+    END IF;
+
+    -- 2. ¿Entrada o salida? ----------------------------------------------------
+    -- Un pase genérico con varios usos (grupal o de cuadrilla) lo comparten varias
+    -- personas: cada lectura en un acceso de doble sentido cuenta como una entrada.
+    v_grupal := v_cred.tipo = 'generica' AND coalesce(v_cred.usos_maximos, 2) > 1;
+
+    IF v_motivo IS NULL THEN
+        -- Lectura repetida del mismo pase en el mismo punto (por omisión, menos de 10 s)
+        SELECT * INTO v_ultimo FROM registro_accesos r
+         WHERE r.resultado = 'permitido'
+           AND r.id_credencial = v_cred.id_credencial
+           AND r.id_punto = p_punto
+           AND r.fecha_hora > v_ahora - make_interval(secs => config_int('segundos_repeticion', 10))
+         ORDER BY r.fecha_hora DESC
+         LIMIT 1;
+        IF FOUND AND NOT v_grupal THEN
+            RETURN QUERY SELECT 'repetido'::text, v_ultimo.evento::text,
+                'Lectura repetida: ya se registró hace unos segundos'::text,
+                v_nombre, v_tipo, v_detalle,
+                (v_cred.usos_maximos - v_cred.usos_realizados)::int, v_ultimo.id_registro;
+            RETURN;
+        END IF;
+
+        -- Último movimiento de hoy por un acceso perimetral (entrada o salida del campus)
+        SELECT r.* INTO v_ultimo FROM registro_accesos r
+          JOIN puntos_acceso pt ON pt.id_punto = r.id_punto AND pt.perimetral
+         WHERE r.resultado = 'permitido'
+           AND CASE WHEN v_cred.tipo = 'personal' THEN r.id_persona = v_cred.id_persona
+                    ELSE r.id_credencial = v_cred.id_credencial END
+           AND fecha_local(r.fecha_hora) = fecha_local(v_ahora)
+         ORDER BY r.fecha_hora DESC
+         LIMIT 1;
+        v_dentro := FOUND AND v_ultimo.evento = 'entrada';
+
+        v_evento := CASE
+                        WHEN NOT v_punto.perimetral    THEN 'entrada'   -- acceso a un área interna
+                        WHEN v_punto.sentido = 'entrada' THEN 'entrada'
+                        WHEN v_punto.sentido = 'salida'  THEN 'salida'
+                        WHEN v_grupal                    THEN 'entrada'
+                        WHEN v_dentro                    THEN 'salida'
+                        ELSE 'entrada'
+                    END;
+    END IF;
+
+    -- 3. Validaciones (la salida siempre se permite para no retener a nadie) --
+    IF v_motivo IS NULL AND NOT v_punto.activo THEN
+        v_motivo := 'Punto de acceso desactivado';
+    END IF;
+
+    IF v_motivo IS NULL AND v_evento = 'entrada' THEN
+        v_horario := coalesce(v_cred.id_horario,
+                              (SELECT pa.id_horario FROM perfiles_acceso pa WHERE pa.id_perfil = v_cred.id_perfil));
+        v_motivo := CASE
+            WHEN NOT v_cred.activa
+                THEN 'Credencial desactivada'
+            WHEN v_cred.tipo = 'personal' AND NOT v_persona.activo
+                THEN 'Persona dada de baja'
+            WHEN v_ahora < v_cred.vigencia_inicio
+                THEN 'El pase es válido a partir del '
+                     || to_char(v_cred.vigencia_inicio AT TIME ZONE zona_horaria(), 'DD/MM/YYYY HH24:MI')
+            WHEN v_cred.vigencia_fin IS NOT NULL AND v_ahora > v_cred.vigencia_fin
+                THEN 'Pase vencido el '
+                     || to_char(v_cred.vigencia_fin AT TIME ZONE zona_horaria(), 'DD/MM/YYYY HH24:MI')
+            -- Los usos se consumen al cruzar un acceso perimetral. En un área interna,
+            -- un pase con usos limitados solo sirve si su portador ya está dentro.
+            WHEN v_punto.perimetral AND v_cred.usos_maximos IS NOT NULL
+                 AND v_cred.usos_realizados >= v_cred.usos_maximos
+                THEN CASE WHEN v_cred.usos_maximos = 1 THEN 'Pase de un solo uso ya utilizado'
+                          ELSE 'El pase ya no tiene usos disponibles' END
+            WHEN NOT v_punto.perimetral AND v_cred.usos_maximos IS NOT NULL
+                 AND NOT v_dentro AND NOT v_grupal
+                THEN 'Registre primero su entrada al campus'
+            WHEN v_cred.id_visita IS NOT NULL AND EXISTS (
+                     SELECT 1 FROM visitas vi WHERE vi.id_visita = v_cred.id_visita AND vi.estado = 'cancelada')
+                THEN 'La visita fue cancelada'
+            WHEN NOT EXISTS (SELECT 1 FROM perfil_puntos pp
+                              WHERE pp.id_perfil = v_cred.id_perfil AND pp.id_punto = p_punto)
+                THEN 'Sin permiso en este punto de acceso'
+            WHEN NOT horario_permite(v_horario, v_ahora)
+                THEN 'Fuera del horario permitido'
+        END;
+    END IF;
+
+    -- 4. Registrar ---------------------------------------------------------------
+    IF v_motivo IS NOT NULL THEN
+        INSERT INTO registro_accesos (id_punto, id_credencial, id_persona, metodo, evento,
+                                      resultado, motivo, dato_leido, id_usuario)
+        VALUES (p_punto, v_cred.id_credencial, v_id_pers, p_metodo, NULL, 'denegado', v_motivo,
+                CASE WHEN v_cred.id_credencial IS NULL AND p_metodo <> 'manual' THEN v_dato END,
+                p_usuario)
+        RETURNING registro_accesos.id_registro INTO v_id_reg;
+
+        RETURN QUERY SELECT 'denegado'::text, NULL::text, v_motivo, v_nombre, v_tipo, v_detalle,
+            (v_cred.usos_maximos - v_cred.usos_realizados)::int, v_id_reg;
+        RETURN;
+    END IF;
+
+    IF v_evento = 'entrada' AND v_punto.perimetral THEN
+        UPDATE credenciales SET usos_realizados = usos_realizados + 1
+         WHERE id_credencial = v_cred.id_credencial
+        RETURNING * INTO v_cred;
+        IF v_cred.id_visita IS NOT NULL THEN
+            UPDATE visitas SET estado = 'realizada'
+             WHERE id_visita = v_cred.id_visita AND estado = 'programada';
+        END IF;
+    END IF;
+
+    INSERT INTO registro_accesos (id_punto, id_credencial, id_persona, metodo, evento,
+                                  resultado, motivo, id_usuario)
+    VALUES (p_punto, v_cred.id_credencial, v_id_pers, p_metodo, v_evento, 'permitido', NULL, p_usuario)
+    RETURNING registro_accesos.id_registro INTO v_id_reg;
+
+    RETURN QUERY SELECT 'permitido'::text, v_evento,
+        CASE WHEN NOT v_punto.perimetral THEN 'Acceso permitido a ' || v_punto.nombre
+             WHEN v_evento = 'entrada'    THEN 'Acceso permitido: entrada registrada'
+             ELSE 'Salida registrada' END,
+        v_nombre, v_tipo, v_detalle,
+        (v_cred.usos_maximos - v_cred.usos_realizados)::int, v_id_reg;
+END;
+$$;
+
+-- El panel cuenta juntos los registros por número de control (alumnos) y por NIP (personal)
+CREATE OR REPLACE VIEW vw_resumen_hoy AS
+SELECT
+    (SELECT count(*) FROM vw_presentes)                                           AS dentro_ahora,
+    count(*) FILTER (WHERE resultado = 'permitido' AND evento = 'entrada')        AS entradas,
+    count(*) FILTER (WHERE resultado = 'permitido' AND evento = 'salida')         AS salidas,
+    count(*) FILTER (WHERE resultado = 'denegado')                                AS denegados,
+    count(*) FILTER (WHERE resultado = 'permitido' AND metodo = 'qr')             AS por_qr,
+    count(*) FILTER (WHERE resultado = 'permitido' AND metodo IN ('numero', 'nip')) AS por_nip,
+    count(*) FILTER (WHERE resultado = 'permitido' AND metodo = 'manual')         AS manuales,
+    count(*) FILTER (WHERE resultado = 'permitido' AND metodo = 'kiosco')         AS por_kiosco
+  FROM registro_accesos
+ WHERE fecha_local(fecha_hora) = fecha_local(now());
+
+-- Los alumnos de prueba (08_datos_prueba.sql) ya no usan NIP
+UPDATE credenciales SET nip_hash = NULL WHERE token LIKE 'ITVH-2000000_';

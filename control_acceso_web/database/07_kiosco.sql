@@ -24,7 +24,7 @@ ALTER TABLE usuarios ADD CONSTRAINT ck_usuario_rol
 
 ALTER TABLE registro_accesos DROP CONSTRAINT IF EXISTS ck_reg_metodo;
 ALTER TABLE registro_accesos ADD CONSTRAINT ck_reg_metodo
-    CHECK (metodo IN ('qr', 'nip', 'manual', 'kiosco'));
+    CHECK (metodo IN ('qr', 'numero', 'nip', 'manual', 'kiosco'));
 
 -- -----------------------------------------------------------------------------
 -- 2. Fotografía de las personas (opcional: si no hay, se muestra una imagen
@@ -228,7 +228,7 @@ SELECT
     count(*) FILTER (WHERE resultado = 'permitido' AND evento = 'salida')         AS salidas,
     count(*) FILTER (WHERE resultado = 'denegado')                                AS denegados,
     count(*) FILTER (WHERE resultado = 'permitido' AND metodo = 'qr')             AS por_qr,
-    count(*) FILTER (WHERE resultado = 'permitido' AND metodo = 'nip')            AS por_nip,
+    count(*) FILTER (WHERE resultado = 'permitido' AND metodo IN ('numero', 'nip')) AS por_nip,
     count(*) FILTER (WHERE resultado = 'permitido' AND metodo = 'manual')         AS manuales,
     count(*) FILTER (WHERE resultado = 'permitido' AND metodo = 'kiosco')         AS por_kiosco
   FROM registro_accesos

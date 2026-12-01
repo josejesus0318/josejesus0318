@@ -15,7 +15,7 @@
         p.classList.toggle('oculto', p.dataset.panel !== b.dataset.pestana);
       });
       if (b.dataset.pestana !== 'camara') detenerCamara();
-      var foco = { codigo: 'codigo', nip: 'numero', manual: 'buscar' }[b.dataset.pestana];
+      var foco = { codigo: 'codigo', control: 'control', nip: 'numero', manual: 'buscar' }[b.dataset.pestana];
       if (foco) document.getElementById(foco).focus();
     });
   });
@@ -134,6 +134,19 @@
   });
 
   // ---------------------------------------------------------------- NIP
+  // ---------------------------------------------------------------- número de control (alumnos, sin NIP)
+  var campoControl = document.getElementById('control');
+  campoControl.addEventListener('input', function () {
+    var limpio = campoControl.value.replace(/\D/g, '').slice(0, 10);
+    if (limpio !== campoControl.value) campoControl.value = limpio;
+  });
+  document.getElementById('form-control').addEventListener('submit', function (e) {
+    e.preventDefault();
+    enviar({ metodo: 'numero', dato: campoControl.value }).then(function () {
+      campoControl.value = ''; campoControl.focus();
+    });
+  });
+
   document.getElementById('form-nip').addEventListener('submit', function (e) {
     e.preventDefault();
     var numero = document.getElementById('numero'), nip = document.getElementById('nip');

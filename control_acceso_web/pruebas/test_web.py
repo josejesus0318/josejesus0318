@@ -294,3 +294,10 @@ def test_subir_y_quitar_foto(app):
     assert Cliente(app, "consulta").post("/fotos/1", foto=(io.BytesIO(PNG_1x1), "f.png")).status_code == 403
     c.post("/fotos/1/quitar")
     assert sql("SELECT count(*) FROM fotos_personas") == [(0,)]
+
+
+def test_caseta_por_numero_de_control(app):
+    c = Cliente(app, "vigilancia")
+    assert 'data-pestana="control"' in c.get("/caseta/").text
+    r = c.caseta(metodo="numero", dato="22301002", punto=1).get_json()
+    assert r["resultado"] == "permitido" and r["persona"] == "Luis Fernando Pérez Ramos"
