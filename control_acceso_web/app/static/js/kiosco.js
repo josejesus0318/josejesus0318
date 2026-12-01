@@ -51,6 +51,7 @@
 
   function volverAEspera() {
     clearTimeout(temporizador);
+    registroEnPantalla = null;
     ponerRostro(null);
     caja.className = 'k-resultado espera';
     vistaFicha.classList.add('oculto');
@@ -61,6 +62,7 @@
   }
 
   function mostrar(r) {
+    registroEnPantalla = null;
     var estado = r.error ? 'denegado' : r.resultado;
     caja.className = 'k-resultado ' + estado;
     vistaEspera.classList.add('oculto');
@@ -153,6 +155,7 @@
   var estadoFacial = document.getElementById('estado-facial');
   var cajaRostro = document.getElementById('rostro');
   var modelosListos = false;
+  var registroEnPantalla = null;            // la verificación solo se muestra si sigue en pantalla esa entrada
   var descriptoresFoto = {};                // caché: id_persona → descriptor de su foto
 
   function avisoFacial(texto, clase) {
@@ -167,6 +170,10 @@
       faceapi.nets.faceLandmark68Net.loadFromUri(KIOSCO.modelos),
       faceapi.nets.faceRecognitionNet.loadFromUri(KIOSCO.modelos)
     ]).then(function () {
+      // Calentamiento: la primera detección es la más lenta; se hace ahora con un cuadro vacío
+      var c = document.createElement('canvas'); c.width = 160; c.height = 120;
+      return faceapi.detectSingleFace(c, new faceapi.SsdMobilenetv1Options()).then(function () {}, function () {});
+    }).then(function () {
       modelosListos = true;
       avisoFacial(camaraEncendida() ? 'listo.' : 'listo (encienda la cámara).', 'listo');
     }).catch(function () { avisoFacial('no se pudieron cargar los modelos.', 'error'); });
@@ -209,11 +216,13 @@
   }
 
   function verificarRostro(r, rostro) {
+    registroEnPantalla = r.id_registro;
     if (!modelosListos || !rostro) {
       ponerRostro('no_disponible', modelosListos ? 'Rostro sin verificar: cámara apagada' : 'Rostro sin verificar');
       return;
     }
     ponerRostro('verificando', 'Verificando rostro…');
+    cuentaRegresiva((KIOSCO.segundos || 6) + 6);          // más tiempo mientras se compara el rostro
     var calculo = r.foto_ejemplo
       ? Promise.resolve(null)                                   // sin foto real: el servidor registra "sin_foto"
       : Promise.all([descriptor(rostro), descriptorFoto(r)]).then(function (d) {
@@ -226,6 +235,7 @@
         body: JSON.stringify({ id_registro: r.id_registro, distancia: distancia })
       }).then(function (resp) { return resp.json(); });
     }).then(function (v) {
+      if (registroEnPantalla !== r.id_registro) return;   // la pantalla ya cambió
       if (v.error) { ponerRostro('no_disponible', 'Rostro sin verificar'); return; }
       var pct = v.similitud != null ? ' · ' + Math.round(v.similitud) + ' %' : '';
       var textos = {
@@ -236,7 +246,10 @@
       };
       ponerRostro(v.resultado, textos[v.resultado]);
       if (v.resultado === 'no_coincide') { caja.classList.add('alerta'); pitido(false); cuentaRegresiva(12); }
-    }).catch(function () { ponerRostro('no_disponible', 'Rostro sin verificar'); });
+      else cuentaRegresiva(KIOSCO.segundos || 6);
+    }).catch(function () {
+      if (registroEnPantalla === r.id_registro) ponerRostro('no_disponible', 'Rostro sin verificar');
+    });
   }
 
   // ---------------------------------------------------------------- cámara
