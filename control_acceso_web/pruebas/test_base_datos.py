@@ -528,3 +528,44 @@ def test_alumnos_del_equipo_con_foto(db):
     r = kiosco(db, "10000004")
     assert (r["resultado"], r["persona"]) == ("permitido", "José de Jesús García Rubalcabar")
     assert registrar(db, "qr", "ITVH-10000005", 1)["persona"] == "Héctor Manuel Bocanegra García"
+
+
+def test_identificacion_solo_con_rostro(db):
+    horario_24h(db)
+    db.execute("UPDATE configuracion SET valor = '0' WHERE clave = 'kiosco_segundos_repeticion'")
+    with pytest.raises(psycopg.DatabaseError) as e:                  # sin foto no se puede reconocer
+        db.execute("SELECT * FROM fn_kiosco_por_rostro('22301001', 0.3, 1, 5)")
+    assert e.value.sqlstate == "GS055"
+    db.execute("INSERT INTO fotos_personas (id_persona, tipo_mime, datos) VALUES (1, 'image/jpeg', '\\xffd8ff00')")
+    for distancia in (0.75, None):                                   # lejos del umbral o sin distancia
+        with pytest.raises(psycopg.DatabaseError) as e:
+            db.execute("SELECT * FROM fn_kiosco_por_rostro('22301001', %s, 1, 5)", (distancia,))
+        assert e.value.sqlstate == "GS054"
+    r = db.execute("SELECT * FROM fn_kiosco_por_rostro('22301001', 0.30, 1, 5)").fetchone()
+    assert r["resultado"] == "permitido" and r["similitud"] > 90
+    b = db.execute("SELECT metodo, rostro, rostro_modo FROM vw_bitacora WHERE id_registro = %s",
+                   (r["id_registro"],)).fetchone()
+    assert (b["metodo"], b["rostro"], b["rostro_modo"]) == ("kiosco", "coincide", "identificacion")
+    # Las reglas de siempre: con la credencial vencida, aunque lo reconozca, no pasa
+    db.execute("UPDATE credenciales SET vigencia_fin = now() - interval '1 day', vigencia_inicio = now() - interval '2 days' "
+               "WHERE id_persona = 1")
+    vencida = db.execute("SELECT * FROM fn_kiosco_por_rostro('22301001', 0.30, 1, 5)").fetchone()
+    assert vencida["resultado"] == "denegado"
+    assert db.execute("SELECT count(*) AS n FROM verificaciones_faciales WHERE id_registro = %s",
+                      (vencida["id_registro"],)).fetchone()["n"] == 0
+
+
+def test_descriptores_faciales(db):
+    db.execute("INSERT INTO fotos_personas (id_persona, tipo_mime, datos) VALUES (1, 'image/jpeg', '\\xffd8ff00')")
+    fila = db.execute("SELECT * FROM vw_rostros_alumnos WHERE id_persona = 1").fetchone()
+    assert fila["numero_control"] == "22301001" and fila["descriptor"] is None
+    d = [0.01 * i for i in range(128)]
+    db.execute("SELECT fn_guardar_descriptor(1, %s::real[], %s)", (d, fila["foto_actualizada"]))
+    guardado = db.execute("SELECT descriptor FROM vw_rostros_alumnos WHERE id_persona = 1").fetchone()["descriptor"]
+    assert len(guardado) == 128 and abs(guardado[5] - 0.05) < 1e-6
+    db.execute("UPDATE fotos_personas SET actualizada = now() + interval '1 second' WHERE id_persona = 1")
+    assert db.execute("SELECT descriptor FROM vw_rostros_alumnos WHERE id_persona = 1").fetchone()["descriptor"] is None
+    db.execute("SELECT fn_guardar_descriptor(1, %s::real[], %s)", (d, fila["foto_actualizada"]))   # foto vieja: se ignora
+    assert db.execute("SELECT descriptor FROM vw_rostros_alumnos WHERE id_persona = 1").fetchone()["descriptor"] is None
+    with pytest.raises(psycopg.DatabaseError):                       # siempre 128 valores
+        db.execute("INSERT INTO descriptores_faciales VALUES (1, '{1,2,3}', now())")

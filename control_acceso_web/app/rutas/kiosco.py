@@ -1,6 +1,7 @@
 """Kiosco de alumnos: computadora fija con cámara en un acceso del campus.
 
-El alumno teclea su número de control (o muestra el código de su credencial a la
+El alumno se para frente a la cámara y el kiosco lo reconoce por su rostro; si no, teclea su
+número de control (o muestra el código de su credencial a la
 cámara). La pantalla muestra su foto para que el guardia la compare y la entrada
 queda registrada en la bitácora. Las reglas están en fn_kiosco_registrar (PostgreSQL).
 """
@@ -84,6 +85,59 @@ def verificacion():
         return {"error": str(e)}, 400
     return {"resultado": r["resultado"], "mensaje": r["mensaje"],
             "similitud": float(r["similitud"]) if r["similitud"] is not None else None}
+
+
+@bp.route("/rostros")
+@requiere("kiosco")
+def rostros():
+    """Alumnos con fotografía que el kiosco puede reconocer, con su descriptor si ya se calculó."""
+    filas = db.todos("SELECT * FROM vw_rostros_alumnos ORDER BY numero_control")
+    umbral = db.uno("SELECT coalesce((SELECT valor::numeric FROM configuracion WHERE clave = 'facial_umbral'), 0.50) AS u")["u"]
+    return {"umbral": float(umbral),
+            "rostros": [{"id_persona": f["id_persona"], "numero_control": f["numero_control"], "nombre": f["nombre"],
+                         "foto": url_for("fotos.ver", id_persona=f["id_persona"]),
+                         "foto_actualizada": f["foto_actualizada"].isoformat(),
+                         "descriptor": list(f["descriptor"]) if f["descriptor"] else None} for f in filas]}
+
+
+@bp.route("/descriptor", methods=["POST"])
+@requiere("kiosco")
+def descriptor():
+    """Guarda el descriptor que el kiosco calculó de una foto (así no se recalcula cada vez)."""
+    datos = request.get_json(silent=True) or {}
+    try:
+        id_persona = int(datos.get("id_persona"))
+        valores = [float(x) for x in datos.get("descriptor") or []]
+        foto_actualizada = str(datos.get("foto_actualizada"))
+    except (TypeError, ValueError):
+        return {"error": "Descriptor no válido"}, 400
+    if len(valores) != 128 or any(abs(x) > 10 for x in valores):
+        return {"error": "Descriptor no válido"}, 400
+    db.uno("SELECT fn_guardar_descriptor(%s, %s::real[], %s::timestamptz) AS x", (id_persona, valores, foto_actualizada))
+    return "", 204
+
+
+@bp.route("/rostro", methods=["POST"])
+@requiere("kiosco")
+def rostro():
+    """Registra la entrada de un alumno reconocido solo por su rostro (fn_kiosco_por_rostro)."""
+    datos = request.get_json(silent=True) or {}
+    try:
+        control = str(datos.get("numero_control") or "").strip()[:10]
+        distancia = float(datos.get("distancia"))
+        punto = int(datos.get("punto") or session.get("punto_kiosco"))
+    except (TypeError, ValueError):
+        return {"error": "Datos de reconocimiento no válidos"}, 400
+    try:
+        r = db.uno("SELECT * FROM fn_kiosco_por_rostro(%s, %s, %s, %s)", (control, distancia, punto, session["id_usuario"]))
+    except db.ErrorBD as e:
+        return {"error": str(e)}, 400
+    r = dict(r)
+    r["similitud"] = float(r["similitud"]) if r["similitud"] is not None else None
+    r["foto"] = url_for("fotos.ver", id_persona=r["id_persona"]) if r["id_persona"] else None
+    r["foto_ejemplo"] = False
+    r["por_rostro"] = True
+    return r
 
 
 @bp.route("/latido")

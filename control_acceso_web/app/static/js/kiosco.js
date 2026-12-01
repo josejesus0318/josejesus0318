@@ -1,5 +1,5 @@
-// Kiosco de alumnos: número de control tecleado (o lector de código de barras USB), cámara
-// y reconocimiento facial (compara el rostro de la cámara con la foto registrada)
+// Kiosco de alumnos: identificación solo con el rostro, número de control tecleado (o lector
+// de código de barras USB), cámara y verificación facial (compara el rostro con la foto)
 (function () {
   var csrf = document.querySelector('meta[name="csrf-token"]').content;
   var form = document.getElementById('form-kiosco');
@@ -175,7 +175,8 @@
       return faceapi.detectSingleFace(c, new faceapi.SsdMobilenetv1Options()).then(function () {}, function () {});
     }).then(function () {
       modelosListos = true;
-      avisoFacial(camaraEncendida() ? 'listo.' : 'listo (encienda la cámara).', 'listo');
+      avisoFacial('cargando rostros registrados…');
+      return cargarRostros();
     }).catch(function () { avisoFacial('no se pudieron cargar los modelos.', 'error'); });
   }
   window.addEventListener('load', cargarModelos);
@@ -252,6 +253,112 @@
     });
   }
 
+  // ---------------------------------------------------------------- identificación solo con el rostro
+  // El kiosco conoce los descriptores de las fotos de los alumnos. Mientras está en la
+  // pantalla de bienvenida revisa la cámara: si el rostro se parece a uno conocido
+  // (distancia ≤ umbral) en dos revisiones seguidas, registra la entrada sin teclear nada.
+  var conocidos = [];                       // [{ numero_control, nombre, d: descriptor }]
+  var umbral = 0.5;
+  var candidato = null, repeticiones = 0, desconocidos = 0, buscando = false;
+  var recientes = {};                       // número de control → momento de su último registro por rostro
+
+  function cargarImagen(src) {
+    return new Promise(function (ok, mal) {
+      var img = new Image(); img.onload = function () { ok(img); }; img.onerror = mal; img.src = src;
+    });
+  }
+
+  function guardarDescriptor(f, d) {
+    fetch(KIOSCO.descriptor, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+      body: JSON.stringify({ id_persona: f.id_persona, descriptor: Array.from(d), foto_actualizada: f.foto_actualizada })
+    }).catch(function () {});
+  }
+
+  function cargarRostros() {
+    return fetch(KIOSCO.rostros, { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (datos) {
+        umbral = datos.umbral || 0.5;
+        // Una por una: las fotos sin descriptor se procesan y el resultado se guarda en la base
+        return datos.rostros.reduce(function (cadena, f) {
+          return cadena.then(function () {
+            if (f.descriptor) { conocidos.push({ numero_control: f.numero_control, nombre: f.nombre, d: new Float32Array(f.descriptor) }); return; }
+            return cargarImagen(f.foto).then(descriptor).then(function (d) {
+              if (!d) return;
+              conocidos.push({ numero_control: f.numero_control, nombre: f.nombre, d: d });
+              guardarDescriptor(f, d);
+            }).catch(function () {});
+          });
+        }, Promise.resolve());
+      })
+      .then(function () { avisoListo(); })
+      .catch(function () { avisoFacial('no se pudieron cargar los rostros registrados.', 'error'); });
+  }
+
+  function avisoListo() {
+    var n = conocidos.length + (conocidos.length === 1 ? ' rostro registrado' : ' rostros registrados');
+    avisoFacial(camaraEncendida() ? 'listo · ' + n + '.' : 'listo · ' + n + ' (encienda la cámara).', 'listo');
+  }
+
+  function buscarRostro() {
+    if (buscando || ocupado || !modelosListos || !conocidos.length || !camaraEncendida()
+        || !vistaFicha.classList.contains('oculto')) return;
+    buscando = true;
+    descriptor(videoCamara()).then(function (d) {
+      if (!d) {                                        // nadie frente a la cámara
+        candidato = null; repeticiones = 0;
+        if (desconocidos) { desconocidos = 0; avisoListo(); }
+        return;
+      }
+      var mejor = null, distancia = 9;
+      conocidos.forEach(function (c) {
+        var x = faceapi.euclideanDistance(d, c.d);
+        if (x < distancia) { distancia = x; mejor = c; }
+      });
+      if (mejor && distancia <= umbral) {
+        if (desconocidos) { desconocidos = 0; avisoListo(); }
+        if (candidato === mejor.numero_control) repeticiones++; else { candidato = mejor.numero_control; repeticiones = 1; }
+        var hace = Date.now() - (recientes[candidato] || 0);
+        if (repeticiones >= 2 && hace > 60000) {
+          recientes[candidato] = Date.now();
+          candidato = null; repeticiones = 0;
+          enviarRostro(mejor.numero_control, distancia);
+        }
+      } else {
+        candidato = null; repeticiones = 0;
+        if (++desconocidos === 3) avisoFacial('rostro no reconocido: escribe tu número de control.', 'error');
+      }
+    }).catch(function () {}).then(function () { buscando = false; });
+  }
+  setInterval(function () {
+    // Si el aviso se escribió antes de que el video arrancara, se corrige cuando ya hay imagen
+    var aviso = document.getElementById('estado-facial');
+    if (modelosListos && aviso && /encienda la cámara/.test(aviso.textContent) && camaraEncendida()) avisoListo();
+    buscarRostro();
+  }, 700);
+
+  function enviarRostro(control, distancia) {
+    if (ocupado) return;
+    ocupado = true;
+    fetch(KIOSCO.rostro, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Accept': 'application/json' },
+      body: JSON.stringify({ numero_control: control, distancia: distancia, punto: KIOSCO.punto })
+    }).then(function (resp) {
+      if (resp.status === 401) { window.location.reload(); return null; }
+      return resp.json();
+    }).then(function (r) {
+      if (!r) return;
+      mostrar(r);
+      if (!r.error && r.similitud != null) {
+        ponerRostro('coincide', '☺ Identificado por tu rostro · ' + Math.round(r.similitud) + ' %');
+      }
+    }).catch(function () { mostrar({ error: 'Sin conexión con el servidor. Avisa al personal de vigilancia.' }); })
+      .then(function () { setTimeout(function () { ocupado = false; }, 1200); });
+  }
+
   // ---------------------------------------------------------------- cámara
   var btnCamara = document.getElementById('btn-camara');
   var estadoCamara = document.getElementById('estado-camara');
@@ -271,7 +378,7 @@
     btnCamara.textContent = 'Encender cámara';
     estadoCamara.textContent = '';
     guardarPreferencia('0');
-    if (modelosListos) avisoFacial('listo (encienda la cámara).', 'listo');
+    if (modelosListos) avisoListo();
   }
 
   function iniciarCamara() {
@@ -298,7 +405,7 @@
       btnCamara.textContent = 'Apagar cámara';
       estadoCamara.textContent = 'Cámara encendida: mira a la cámara o acerca el código de tu credencial.';
       guardarPreferencia('1');
-      if (modelosListos) avisoFacial('listo.', 'listo');
+      if (modelosListos) avisoListo();
       enfocar();
     }).catch(function (e) {
       estadoCamara.textContent = 'No se pudo abrir la cámara: ' + e;

@@ -19,6 +19,7 @@
   {%- if r.rostro is defined and r.rostro -%}
     {%- set e = {'coincide': ('Rostro ✔', 'ok'), 'no_coincide': ('Rostro no coincide', 'mal'),
                  'sin_rostro': ('Sin rostro', 'aviso'), 'sin_foto': ('Sin foto', 'gris')}[r.rostro] -%}
+    {%- if r.rostro_modo is defined and r.rostro_modo == 'identificacion' -%}{%- set e = ('Identificado por rostro ☺', 'ok') -%}{%- endif -%}
     <span class="etiqueta {{ e[1] }}" title="Reconocimiento facial{{ ' · ' ~ r.rostro_similitud|round|int ~ ' %' if r.rostro_similitud is not none }}">{{ e[0] }}{% if r.rostro_similitud is not none %} {{ r.rostro_similitud|round|int }} %{% endif %}</span>
   {%- endif -%}
 {%- endmacro %}

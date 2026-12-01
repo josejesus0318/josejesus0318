@@ -33,7 +33,7 @@
 <main class="k-principal">
   <section class="k-captura">
     <form id="form-kiosco" autocomplete="off">
-      <label for="numero">Escribe tu número de control</label>
+      <label for="numero">¿No te reconoce? Escribe tu número de control</label>
       <input id="numero" class="k-numero" inputmode="numeric" pattern="[0-9]*" maxlength="10" autofocus
              placeholder="Ej. 20000001" aria-describedby="ayuda-numero">
       <button class="k-boton">Registrar entrada</button>
@@ -42,7 +42,7 @@
 
     <div class="k-camara">
       <div class="k-camara-titulo">
-        <span>Mira a la cámara: tu rostro se compara con tu foto. También puedes mostrar el código de tu credencial.</span>
+        <span>Mira a la cámara: te reconocemos por tu rostro. También puedes mostrar el código de tu credencial.</span>
         <button type="button" id="btn-camara" class="k-boton-sec">Encender cámara</button>
       </div>
       <div id="lector" class="k-lector"><div class="k-lector-vacio">Cámara apagada</div></div>
@@ -55,8 +55,8 @@
     <div class="k-espera" id="vista-espera">
       <h1>¡Bienvenido(a)!</h1>
       <ol>
-        <li><b>1</b>Escribe tu número de control y presiona Enter.</li>
-        <li><b>2</b>Mira a la cámara: tu rostro se compara con tu foto.</li>
+        <li><b>1</b>Mira a la cámara: te reconocemos por tu rostro.</li>
+        <li><b>2</b>Si no te reconoce, escribe tu número de control y presiona Enter.</li>
         <li><b>3</b>Muestra tu credencial al personal de vigilancia.</li>
       </ol>
       <p class="k-nota">Tu entrada queda registrada en la bitácora del campus.</p>
@@ -105,6 +105,9 @@
     registrar: "{{ url_for('kiosco.registrar') }}",
     latido: "{{ url_for('kiosco.latido') }}",
     verificacion: "{{ url_for('kiosco.verificacion') }}",
+    rostros: "{{ url_for('kiosco.rostros') }}",
+    descriptor: "{{ url_for('kiosco.descriptor') }}",
+    rostro: "{{ url_for('kiosco.rostro') }}",
     modelos: "{{ url_for('static', filename='vendor/face-api/model') }}",
     punto: {{ punto.id_punto }},
     segundos: {{ segundos }}

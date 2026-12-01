@@ -344,3 +344,31 @@ def test_kiosco_verificacion_facial(app):
     assert Cliente(app, "vigilancia").c.post("/kiosco/verificacion", json={}).status_code in (400, 403)
     b = Cliente(app, "admin").get("/bitacora/")
     assert "Sin foto" in b.text
+
+
+def test_kiosco_identificacion_por_rostro(app):
+    c = Cliente(app, "kiosco")
+    c.get("/kiosco/")
+    h = {"X-CSRF-Token": c.csrf}
+    assert "kiosco/rostro" in c.get("/kiosco/").text
+    sql("INSERT INTO fotos_personas (id_persona, tipo_mime, datos) VALUES (1, 'image/jpeg', '\\xffd8ff00') RETURNING id_persona")
+    lista = c.c.get("/kiosco/rostros").get_json()
+    assert lista["umbral"] == 0.5
+    andrea = next(f for f in lista["rostros"] if f["numero_control"] == "22301001")
+    assert andrea["descriptor"] is None and andrea["foto"].endswith("/1")
+    d = [0.001 * i for i in range(128)]
+    for malo in ({"id_persona": 1, "descriptor": d[:5]}, {"id_persona": 1, "descriptor": [99] * 128}, {"id_persona": "x"}):
+        assert c.c.post("/kiosco/descriptor", json={**malo, "foto_actualizada": andrea["foto_actualizada"]},
+                        headers=h).status_code == 400
+    ok = c.c.post("/kiosco/descriptor", json={"id_persona": 1, "descriptor": d,
+                                              "foto_actualizada": andrea["foto_actualizada"]}, headers=h)
+    assert ok.status_code == 204
+    andrea = next(f for f in c.c.get("/kiosco/rostros").get_json()["rostros"] if f["numero_control"] == "22301001")
+    assert len(andrea["descriptor"]) == 128
+    r = c.c.post("/kiosco/rostro", json={"numero_control": "22301001", "distancia": 0.32, "punto": 1}, headers=h).get_json()
+    assert r["resultado"] == "permitido" and r["por_rostro"] and r["similitud"] > 85
+    lejos = c.c.post("/kiosco/rostro", json={"numero_control": "22301001", "distancia": 0.7, "punto": 1}, headers=h)
+    assert lejos.status_code == 400 and "no reconocido" in lejos.get_json()["error"]
+    assert c.c.post("/kiosco/rostro", json={"numero_control": "22301001"}, headers=h).status_code == 400
+    assert Cliente(app, "vigilancia").c.get("/kiosco/rostros").status_code in (302, 403)
+    assert "Identificado por rostro" in Cliente(app, "admin").get("/bitacora/").text
