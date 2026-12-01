@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>Kiosco de alumnos · Campus ITVH</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231b396a'/><text x='16' y='21' font-size='12' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>ITVH</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230d5c63'/><text x='16' y='21' font-size='12' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>ITVH</text></svg>">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/kiosco.css') }}">
 </head>
 <body>
@@ -34,10 +34,10 @@
   <section class="k-captura">
     <form id="form-kiosco" autocomplete="off">
       <label for="numero">Escribe tu número de control</label>
-      <input id="numero" class="k-numero" inputmode="numeric" maxlength="20" autofocus
-             placeholder="Ej. 22301001" aria-describedby="ayuda-numero">
+      <input id="numero" class="k-numero" inputmode="numeric" pattern="[0-9]*" maxlength="10" autofocus
+             placeholder="Ej. 20000001" aria-describedby="ayuda-numero">
       <button class="k-boton">Registrar entrada</button>
-      <p id="ayuda-numero" class="k-ayuda">Presiona <kbd>Enter</kbd> al terminar.</p>
+      <p id="ayuda-numero" class="k-ayuda">Solo números. Presiona <kbd>Enter</kbd> al terminar.</p>
     </form>
 
     <div class="k-camara">

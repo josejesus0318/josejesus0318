@@ -77,6 +77,7 @@ Debe terminar con `>> Instalación terminada` y los totales: 16 personas, 21 cre
 > **¿Ya tenían la base instalada?** No reinstalen todo. En el **SQL Editor** de Neon ejecuten solo lo que les falte, en orden. Ninguno de los dos borra datos:
 > - `06_procedimientos.sql`: procedimientos almacenados.
 > - `07_kiosco.sql`: kiosco de alumnos, fotografías y usuario `kiosco`.
+> - `08_datos_prueba.sql` (opcional): alumnos de prueba 20000001 a 20000005 y contraseñas `12345678`.
 
 > Cualquiera de las dos opciones **borra y vuelve a crear** el esquema `campus`. Úsenlas solo para instalar o para regresar a los datos de demostración.
 

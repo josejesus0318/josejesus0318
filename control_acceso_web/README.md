@@ -80,6 +80,22 @@ Los datos de demostración son ficticios:
 
 ---
 
+## Datos para pruebas rápidas
+
+`database/08_datos_prueba.sql` (opcional; se ejecuta en el SQL Editor de Neon y se puede repetir) agrega cinco alumnos con números de control fáciles, uno por cada caso:
+
+| No. de control | Resultado esperado en el kiosco o la caseta |
+|---|---|
+| `20000001` | Entrada permitida, cualquier día y hora |
+| `20000002` | Denegado: credencial desactivada |
+| `20000003` | Denegado: alumno dado de baja |
+| `20000004` | Denegado: fuera del horario permitido |
+| `20000005` | Denegado: credencial vencida |
+
+Todos tienen NIP `1234` y su QR se puede teclear en la caseta como `ITVH-20000001` … `ITVH-20000005`. Usen el **Acceso principal (peatonal)**: los alumnos no tienen permiso en el vehicular. El script también cambia a `12345678` la contraseña de los usuarios que todavía tenían `Campus#2026`. Antes de usar el sistema en serio, cambien esas contraseñas.
+
+---
+
 ## Kiosco de alumnos
 
 Hoy, en los accesos del ITVH hay una computadora donde el alumno teclea su número de control: aparece su perfil y el guardia revisa la credencial, pero **no se guarda nada**. El kiosco hace lo mismo y además registra la entrada.
@@ -133,7 +149,8 @@ control_acceso_web/
 │   ├── 04_datos.sql           Datos de demostración
 │   ├── 05_seguridad.sql       Rol app_campus de mínimo privilegio
 │   ├── 06_procedimientos.sql  Procedimientos almacenados (CALL) que usa la aplicación
-│   └── 07_kiosco.sql          Módulo del kiosco de alumnos (se puede aplicar sin borrar datos)
+│   ├── 07_kiosco.sql          Módulo del kiosco de alumnos (se puede aplicar sin borrar datos)
+│   └── 08_datos_prueba.sql    Alumnos 20000001–20000005 para pruebas y contraseñas 12345678 (opcional)
 ├── app/
 │   ├── __init__.py            Configuración y registro de módulos
 │   ├── db.py                  Conexión y traducción de errores de PostgreSQL al español

@@ -122,6 +122,12 @@
       .finally(function () { setTimeout(function () { ocupado = false; }, 1200); });
   }
 
+  // El número de control solo admite dígitos: se eliminan letras y símbolos al teclear o pegar
+  campo.addEventListener('input', function () {
+    var limpio = campo.value.replace(/\D/g, '').slice(0, 10);
+    if (limpio !== campo.value) campo.value = limpio;
+  });
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var dato = campo.value;

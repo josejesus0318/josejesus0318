@@ -407,3 +407,27 @@ def test_kiosco_solo_en_accesos_de_entrada(db):
     with pytest.raises(psycopg.DatabaseError, match="acceso de entrada") as e:
         kiosco(db, "22301001", punto=3)                                          # Centro de Información
     assert e.value.sqlstate == "GS040"
+
+
+# ------------------------------------------------------------------ datos de prueba (08_datos_prueba.sql)
+def test_datos_de_prueba_cubren_cada_caso(db):
+    sql_08 = (Path(__file__).resolve().parent.parent / "database" / "08_datos_prueba.sql").read_text(encoding="utf-8")
+    db.execute(sql_08)
+    db.execute(sql_08)                                       # se puede repetir sin errores
+    db.execute("SET search_path TO campus, public")
+    esperado = {
+        "20000001": ("permitido", "Entrada registrada"),
+        "20000002": ("denegado", "Credencial desactivada: acuda a Servicios Escolares"),
+        "20000003": ("denegado", "Alumno dado de baja"),
+        "20000004": ("denegado", "Fuera del horario permitido"),
+        "20000005": ("denegado", "Credencial vencida el"),
+    }
+    for control, (resultado, mensaje) in esperado.items():
+        r = kiosco(db, control)
+        assert r["resultado"] == resultado and r["mensaje"].startswith(mensaje), (control, r)
+    # En la caseta, con QR fácil de teclear y con NIP 1234
+    assert registrar(db, "qr", "ITVH-20000003", 1)["mensaje"] == "Persona dada de baja"
+    assert registrar(db, "nip", "20000004", 1, nip="1234")["mensaje"] == "Fuera del horario permitido"
+    # Contraseñas de demostración cambiadas a 12345678
+    assert db.execute("SELECT count(*) AS n FROM usuarios WHERE password_hash = crypt('12345678', password_hash)"
+                      ).fetchone()["n"] == 5

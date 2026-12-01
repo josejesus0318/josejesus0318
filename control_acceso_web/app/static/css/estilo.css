@@ -1,8 +1,8 @@
 /* Control de Acceso Campus ITVH ------------------------------------------------ */
 :root {
-  --azul: #1b396a;          /* azul TecNM */
-  --azul-2: #24508f;
-  --azul-claro: #e8eef8;
+  --azul: #0d5c63;          /* azul verdoso */
+  --azul-2: #13808a;
+  --azul-claro: #e0f2f1;
   --acento: #a23b72;        /* magenta del equipo */
   --texto: #1d2433;
   --suave: #5b6475;
@@ -63,7 +63,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; fo
 .cifra span { color: var(--suave); font-size: .82rem; }
 .cifra b { display: block; font-size: 1.8rem; line-height: 1.2; }
 .cifra.destacada { background: var(--azul); color: #fff; border-color: var(--azul); }
-.cifra.destacada span { color: #c9d6ee; }
+.cifra.destacada span { color: #c4e6e3; }
 .encabezado { display: flex; gap: 1rem; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; margin-bottom: 1rem; }
 .acciones { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 
@@ -147,7 +147,7 @@ legend { font-weight: 700; padding: 0 .35rem; }
 
 /* Login ----------------------------------------------------------------------------- */
 .login { min-height: 100vh; display: grid; place-items: center; padding: 1rem;
-         background: linear-gradient(160deg, var(--azul) 0%, #10264a 55%, #2b1b3c 100%); }
+         background: linear-gradient(160deg, var(--azul) 0%, #0a3f45 55%, #0b2a2e 100%); }
 .login .tarjeta { width: 100%; max-width: 380px; padding: 1.8rem; }
 .login .marca { color: var(--azul); margin-bottom: 1.2rem; padding: 0; }
 .login .marca .logo { background: var(--azul); color: #fff; }

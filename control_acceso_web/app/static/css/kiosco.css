@@ -1,6 +1,6 @@
 /* Kiosco de alumnos: pantalla completa en una computadora fija del acceso ------- */
 :root {
-  --azul: #1b396a; --azul-2: #24508f; --azul-claro: #e8eef8; --acento: #a23b72;
+  --azul: #0d5c63; --azul-2: #13808a; --azul-claro: #e0f2f1; --acento: #a23b72;
   --texto: #1d2433; --suave: #5b6475; --borde: #dde2ea; --fondo: #f4f6fa;
   --ok: #157347; --ok-fondo: #e3f4ea; --mal: #b42318; --mal-fondo: #fdecea;
   --aviso: #9a6700; --aviso-fondo: #fff4d6;
@@ -48,9 +48,9 @@ kbd { border: 1px solid var(--borde); border-bottom-width: 3px; border-radius: 5
 /* Cámara */
 .k-camara-titulo { display: flex; justify-content: space-between; align-items: center; gap: .8rem; color: var(--suave);
                    margin-bottom: .6rem; }
-.k-lector { border-radius: 12px; overflow: hidden; background: #0f1a2c; aspect-ratio: 4 / 3; max-height: 34vh; width: 100%; }
+.k-lector { border-radius: 12px; overflow: hidden; background: #0b2a2e; aspect-ratio: 4 / 3; max-height: 34vh; width: 100%; }
 .k-lector video { width: 100% !important; height: 100% !important; object-fit: cover; }
-.k-lector-vacio { color: #9fb0c8; height: 100%; display: grid; place-items: center; }
+.k-lector-vacio { color: #9cc5c4; height: 100%; display: grid; place-items: center; }
 
 /* Resultado */
 .k-resultado { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
