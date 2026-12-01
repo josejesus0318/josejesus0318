@@ -186,6 +186,15 @@
     });
   }
 
+  // ---------------------------------------------------------------- sesión siempre activa
+  // La sesión caduca tras 10 horas sin uso (por ejemplo, un fin de semana). Mientras la
+  // pantalla esté abierta se renueva cada 20 minutos; si aun así caducó, se recarga.
+  setInterval(function () {
+    fetch(KIOSCO.latido, { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { if (r.status === 401) window.location.reload(); })
+      .catch(function () { /* sin conexión: se intenta en el siguiente latido */ });
+  }, 20 * 60 * 1000);
+
   btnCamara.addEventListener('click', function () {
     if (lector && lector.isScanning) detenerCamara(); else iniciarCamara();
   });

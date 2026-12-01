@@ -29,6 +29,33 @@ MENSAJES = {
 }
 
 
+# Mensajes por restricción: dicen exactamente qué dato está mal
+RESTRICCIONES = {
+    "ck_persona_correo": "El correo no tiene un formato válido (ejemplo: nombre@dominio.com).",
+    "ck_alumno_semestre": "El semestre debe estar entre 1 y 14.",
+    "ck_evento_fechas": "El evento debe terminar después de empezar.",
+    "ck_evento_cupo": "El cupo del evento debe ser mayor que cero.",
+    "ck_usuario_nombre": "El usuario debe tener de 3 a 30 caracteres: minúsculas, números, punto o guion bajo, sin espacios.",
+    "ck_usuario_rol": "Rol no válido.",
+    "ck_franja_horas": "La hora de fin debe ser posterior a la hora de inicio.",
+    "ck_franja_dia": "Día de la semana no válido.",
+    "ck_cred_vigencia": "La vigencia debe terminar después de empezar.",
+    "ck_cred_usos": "El número de usos debe ser mayor que cero.",
+    "ck_cred_titular": "Una credencial personal necesita titular y una genérica necesita descripción.",
+    "ck_punto_sentido": "El sentido del punto de acceso no es válido.",
+    "ck_foto_tamano": "La fotografía pesa más de 900 KB.",
+    "ck_foto_tipo": "La fotografía debe ser JPG, PNG o WEBP.",
+    "alumnos_numero_control_key": "Ese número de control ya está registrado.",
+    "empleados_numero_empleado_key": "Ese número de empleado ya está registrado.",
+    "usuarios_usuario_key": "Ya existe un usuario con ese nombre.",
+    "uq_franja": "Esa franja ya existe en el horario.",
+    "horarios_nombre_key": "Ya existe un horario con ese nombre.",
+    "puntos_acceso_nombre_key": "Ya existe un punto de acceso con ese nombre.",
+    "perfiles_acceso_nombre_key": "Ya existe un perfil con ese nombre.",
+    "empresas_nombre_key": "Ya existe una empresa con ese nombre.",
+}
+
+
 class ErrorBD(Exception):
     """Error de base de datos ya traducido a un mensaje para el usuario."""
 
@@ -46,6 +73,9 @@ def traducir(e: psycopg.Error) -> ErrorBD:
             pass
         return ErrorBD("No fue posible conectar con la base de datos. Si es la primera visita del día, "
                        f"espere unos segundos y vuelva a intentar. Detalle técnico: {detalle}")
+    restriccion = getattr(getattr(e, "diag", None), "constraint_name", None)
+    if restriccion in RESTRICCIONES:
+        return ErrorBD(RESTRICCIONES[restriccion])
     if estado == "42883":
         return ErrorBD("Falta una función en la base de datos: ejecute en Neon los scripts que falten de la carpeta "
                        "database (por ejemplo 06_procedimientos.sql o 07_kiosco.sql).")

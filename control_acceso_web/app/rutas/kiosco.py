@@ -13,9 +13,13 @@ from ..seguridad import requiere
 
 bp = Blueprint("kiosco", __name__, url_prefix="/kiosco")
 
-# Solo los accesos de entrada al campus pueden tener kiosco
-PUNTOS_KIOSCO = ("SELECT id_punto, nombre, ubicacion FROM puntos_acceso "
-                 "WHERE activo AND perimetral AND sentido IN ('entrada', 'ambos') ORDER BY id_punto")
+# El kiosco solo se ofrece en accesos de entrada al campus que los alumnos pueden usar
+PUNTOS_KIOSCO = """SELECT pt.id_punto, pt.nombre, pt.ubicacion
+                     FROM puntos_acceso pt
+                    WHERE pt.activo AND pt.perimetral AND pt.sentido IN ('entrada', 'ambos')
+                      AND EXISTS (SELECT 1 FROM perfil_puntos pp JOIN perfiles_acceso pa USING (id_perfil)
+                                   WHERE pp.id_punto = pt.id_punto AND pa.nombre = 'Alumno')
+                    ORDER BY pt.id_punto"""
 
 
 @bp.route("/")
@@ -57,6 +61,13 @@ def registrar():
         r["foto"] = url_for("fotos.ver", id_persona=r["id_persona"])
         r["foto_ejemplo"] = not tiene_foto
     return r
+
+
+@bp.route("/latido")
+@requiere("kiosco")
+def latido():
+    """La pantalla del kiosco lo llama cada 20 minutos: renueva la sesión aunque nadie la use."""
+    return "", 204
 
 
 @bp.route("/cambiar")

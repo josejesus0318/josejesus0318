@@ -53,7 +53,9 @@ def texto(nombre: str, obligatorio: bool = False, maximo: int = 200) -> str | No
         if obligatorio:
             raise ErrorBD(f"Falta el dato: {nombre.replace('_', ' ')}.")
         return None
-    return valor[:maximo]
+    if len(valor) > maximo:
+        raise ErrorBD(f"El dato {nombre.replace('_', ' ')} es demasiado largo: máximo {maximo} caracteres.")
+    return valor
 
 
 def entero(nombre: str, obligatorio: bool = False) -> int | None:

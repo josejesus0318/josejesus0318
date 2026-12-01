@@ -146,7 +146,7 @@ def test_alta_de_alumno_con_credencial_y_nip(app):
     # Número de control repetido: mensaje claro, sin error del servidor
     r = c.post("/personas/nueva", id_tipo="1", nombre="Otra", apellido_paterno="Persona", numero_control="25301999",
                id_carrera="1", semestre="1")
-    assert r.status_code == 400 and "Ya existe" in r.text
+    assert r.status_code == 400 and "Ese número de control ya está registrado" in r.text
 
 
 def test_pase_de_proveedor_con_caducidad_y_un_solo_uso(app):
@@ -258,9 +258,11 @@ def test_kiosco_pantalla_y_permisos(app):
     c = Cliente(app)
     r = c.post("/login", usuario="kiosco", password="Campus#2026")
     assert r.status_code == 302 and r.headers["Location"].endswith("/kiosco/")
-    assert "¿En qué acceso está esta computadora?" in c.get("/kiosco/").text       # dos accesos de entrada
-    assert "Escribe tu número de control" in c.get("/kiosco/?punto=1").text
-    assert "Escribe tu número de control" in c.get("/kiosco/").text                # recuerda el acceso
+    # Solo el Acceso principal es de entrada y permitido a alumnos: se elige solo
+    pagina = c.get("/kiosco/").text
+    assert "Escribe tu número de control" in pagina and "Acceso principal" in pagina
+    assert "/kiosco/?punto=2" not in c.get("/kiosco/?cambiar=1").text           # el vehicular no se ofrece
+    assert c.c.get("/kiosco/latido").status_code == 204                          # renueva la sesión
     assert c.get("/personas/").status_code == 403
     assert c.get("/").status_code == 403
     assert Cliente(app, "vigilancia").get("/kiosco/").status_code == 403
@@ -301,3 +303,23 @@ def test_caseta_por_numero_de_control(app):
     assert 'data-pestana="control"' in c.get("/caseta/").text
     r = c.caseta(metodo="numero", dato="22301002", punto=1).get_json()
     assert r["resultado"] == "permitido" and r["persona"] == "Luis Fernando Pérez Ramos"
+
+
+def test_mensajes_claros_y_sin_recortes(app):
+    c = Cliente(app, "admin")
+    c.get("/personas/nueva")
+    base = dict(id_tipo="1", nombre="X", apellido_paterno="Y", id_carrera="1", semestre="3")
+    r = c.post("/personas/nueva", **base, numero_control="1" * 15)
+    assert r.status_code == 400 and "demasiado largo" in r.text
+    assert sql("SELECT count(*) FROM alumnos WHERE numero_control = '1111111111'") == [(0,)]
+    assert "El correo no tiene un formato válido" in c.post("/personas/nueva", **base, numero_control="30000001",
+                                                             correo="no-es-correo").text
+    assert "Ese número de control ya está registrado" in c.post("/personas/nueva", **base, numero_control="22301001").text
+    assert "El semestre debe estar entre 1 y 14" in c.post("/personas/nueva", **{**base, "semestre": "20"},
+                                                          numero_control="30000002").text
+    c.get("/pases/eventos")
+    assert "El evento debe terminar después de empezar" in c.post(
+        "/pases/eventos/nuevo", nombre="E", inicio="2026-12-02T10:00", fin="2026-12-01T10:00").text
+    c.get("/admin/")
+    assert "sin espacios" in c.post("/admin/usuarios/nuevo", usuario="juan perez", nombre="J", rol="consulta",
+                                    password="abcdefgh1").text
