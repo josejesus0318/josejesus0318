@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titulo %}Consultas SQL{% endblock %}
+{% block contenido %}
+<h1>Consultas SQL</h1>
+<p class="sub">Consultas de ejemplo en PostgreSQL sobre la base del sistema. Elija una para ver su SQL y su resultado.
+  Se ejecutan sin modificar la base: todas se deshacen al terminar (ROLLBACK).</p>
+
+<div class="consultas">
+  <nav class="tarjeta consultas-lista" aria-label="Consultas disponibles">
+    {% for s in secciones %}
+      <h2>{{ s.numero }}. {{ s.titulo }}</h2>
+      <ul>
+        {% for c in s.consultas %}
+          <li><a href="{{ url_for('consultas.inicio', id_consulta=c.id) }}"
+                 class="{{ 'activo' if c.id == consulta.id }}"{% if c.id == consulta.id %} aria-current="page"{% endif %}>
+                <span class="mono">{{ c.id }}</span> {{ c.titulo }}</a></li>
+        {% endfor %}
+      </ul>
+    {% endfor %}
+  </nav>
+
+  <section class="consultas-detalle">
+    <div class="tarjeta">
+      <div class="tenue">{{ seccion.numero }}. {{ seccion.titulo }}</div>
+      <h2 class="consulta-titulo"><span class="mono">{{ consulta.id }}</span> {{ consulta.titulo }}</h2>
+      {% if consulta.descripcion %}<p class="tenue">{{ consulta.descripcion }}</p>{% endif %}
+      {% if deshace %}
+        <p class="aviso-consulta">Esta consulta usa funciones que registran accesos. Se ejecuta de verdad
+          y se muestra el resultado, pero la transacción se deshace: la bitácora no guarda nada.</p>
+      {% endif %}
+      <pre class="sql"><code>{{ consulta.sql }};</code></pre>
+    </div>
+
+    {% if r.error %}
+      <div class="tarjeta">
+        <p><span class="etiqueta mal">Error</span> {{ r.error }}</p>
+        <p class="tenue mono">{{ r.detalle }}</p>
+      </div>
+    {% else %}
+      <div class="tarjeta sin-relleno">
+        <h2>Resultado
+          <span class="etiqueta azul">{{ r.filas|length }}{% if r.recortado %}+{% endif %} fila{{ '' if r.filas|length == 1 else 's' }}</span>
+          <span class="etiqueta gris">{{ '%.1f'|format(r.ms) }} ms</span>
+        </h2>
+        {% if r.recortado %}<p class="tenue" style="padding:0 1.2rem">Se muestran las primeras {{ r.filas|length }} filas.</p>{% endif %}
+        <div class="tabla"><table>
+          <thead><tr>{% for col in r.columnas %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+          <tbody>
+          {% for fila in r.filas %}
+            <tr>{% for v in fila %}<td>{{ v }}</td>{% endfor %}</tr>
+          {% else %}
+            <tr><td colspan="{{ r.columnas|length or 1 }}" class="tenue">La consulta no devolvió filas
+              {%- if 'now()' in consulta.sql or 'fecha_local' in consulta.sql %} (todavía no hay datos de hoy){% endif %}.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table></div>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

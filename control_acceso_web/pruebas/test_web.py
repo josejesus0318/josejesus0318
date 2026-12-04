@@ -372,3 +372,34 @@ def test_kiosco_identificacion_por_rostro(app):
     assert c.c.post("/kiosco/rostro", json={"numero_control": "22301001"}, headers=h).status_code == 400
     assert Cliente(app, "vigilancia").c.get("/kiosco/rostros").status_code in (302, 403)
     assert "Identificado por rostro" in Cliente(app, "admin").get("/bitacora/").text
+
+
+def test_consultas_sql(app):
+    from app.rutas.consultas import INDICE, SECCIONES
+    assert len(INDICE) >= 25 and {s.numero for s in SECCIONES} >= {"1", "2", "3", "4", "5", "6", "7"}
+    admin = Cliente(app, "admin")
+    antes = sql("SELECT count(*) FROM registro_accesos")[0][0]
+    for id_consulta, (_, consulta) in INDICE.items():           # todas se ejecutan sin error
+        r = admin.get(f"/consultas/{id_consulta}")
+        assert r.status_code == 200, id_consulta
+        assert "etiqueta mal" not in r.text, (id_consulta, r.text[r.text.find("etiqueta mal"):][:300])
+        assert consulta.titulo.split()[0] in r.text
+    # La sección 6 llama a fn_registrar_acceso, pero todo se deshace: la bitácora no cambia
+    assert sql("SELECT count(*) FROM registro_accesos")[0][0] == antes
+    r = admin.get("/consultas/3.1")
+    assert "<th>carrera</th>" in r.text and "fila" in r.text
+    assert admin.get("/consultas/").status_code == 200
+    assert admin.get("/consultas/99.9").status_code == 404
+    assert Cliente(app, "consulta").get("/consultas/2.1").status_code == 200
+    assert Cliente(app, "vigilancia").get("/consultas/").status_code == 403
+    assert "Consultas SQL" in admin.get("/panel/").text
+
+
+def test_consultas_solo_lectura(app):
+    """Una consulta que intentara escribir fuera de la sección 6 es rechazada por PostgreSQL."""
+    from app.rutas import consultas
+    s = consultas.SECCIONES[0]
+    mala = consultas.Consulta("0.0", "Escritura", "", "UPDATE personas SET nombre = nombre RETURNING id_persona")
+    with app.test_request_context():
+        r = consultas.ejecutar(s, mala)
+    assert "error" in r

@@ -34,6 +34,7 @@
       {% if puede('bitacora') %}
         <a href="{{ url_for('bitacora.asistencia') }}" class="{{ 'activo' if ep == 'bitacora.asistencia' }}"><span class="ico">⏱</span>Llegadas y salidas</a>
       {% endif %}
+      {{ opcion('consultas', 'consultas.inicio', '⌕', 'Consultas SQL', 'consultas.') }}
       {{ opcion('horarios', 'horarios.lista', '◷', 'Horarios y perfiles', 'horarios.') }}
       {{ opcion('admin', 'admin.inicio', '⚙', 'Administración', 'admin.') }}
     </nav>

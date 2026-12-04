@@ -11,11 +11,11 @@ from flask import Flask, abort, flash, g, redirect, request, session, url_for
 # Qué puede hacer cada rol. Las plantillas usan puede('modulo') para mostrar el menú.
 PERMISOS: dict[str, set[str]] = {
     "admin":      {"panel", "caseta", "kiosco", "personas", "personas_editar", "credenciales", "credenciales_editar",
-                   "credenciales_estado", "pases", "horarios", "bitacora", "admin", "fotos"},
+                   "credenciales_estado", "pases", "horarios", "bitacora", "admin", "fotos", "consultas"},
     "vigilancia": {"panel", "caseta", "personas", "credenciales", "credenciales_estado", "bitacora", "fotos"},
     "recepcion":  {"panel", "personas", "personas_editar", "credenciales", "credenciales_editar",
                    "credenciales_estado", "pases", "bitacora", "fotos"},
-    "consulta":   {"panel", "personas", "credenciales", "bitacora", "fotos"},
+    "consulta":   {"panel", "personas", "credenciales", "bitacora", "fotos", "consultas"},
     # Computadora fija en un acceso: solo la pantalla del kiosco (y las fotos que muestra)
     "kiosco":     {"kiosco", "fotos"},
 }

@@ -207,6 +207,8 @@ def test_registro_manual(db):
 def test_pases_genericos_de_evento(db):
     pases = db.execute("SELECT * FROM credenciales WHERE id_evento = 1 ORDER BY id_credencial").fetchall()
     individual, otro, grupal = pases[0], pases[1], pases[3]
+    for p in (individual, otro, grupal):           # el evento de demostración empieza a las 7:00: no depender de la hora
+        vigente_ahora(db, p["id_credencial"])
     # Pase de un solo uso: entra por el acceso principal y luego al auditorio sin gastar otro uso
     assert registrar(db, "qr", individual["token"], 1)["evento"] == "entrada"
     r = registrar(db, "qr", individual["token"], 5)
