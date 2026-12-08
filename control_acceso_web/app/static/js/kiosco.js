@@ -68,12 +68,15 @@
     vistaEspera.classList.add('oculto');
     vistaFicha.classList.remove('oculto');
 
-    var titulo = r.error ? 'NO SE PUDO REGISTRAR'
+    // Número de control que no existe: la base responde "denegado" sin persona
+    var noRegistrado = !r.error && !r.titulo && r.resultado === 'denegado' && !r.id_persona;
+    var titulo = r.titulo || (r.error ? 'NO SE PUDO REGISTRAR'
       : r.resultado === 'permitido' ? 'ENTRADA REGISTRADA'
       : r.resultado === 'repetido' ? 'YA ESTABAS REGISTRADO'
-      : 'ACCESO DENEGADO';
+      : noRegistrado ? 'NO REGISTRADO'
+      : 'ACCESO DENEGADO');
     poner('estado', titulo);
-    poner('nombre', r.persona || (r.error ? '' : 'Alumno no identificado'));
+    poner('nombre', r.persona || (r.error ? '' : noRegistrado ? 'No encontramos ese número de control' : 'Alumno no identificado'));
     poner('control', r.numero_control);
     poner('carrera', r.carrera);
     poner('semestre', r.semestre ? r.semestre + '.º' : '');
@@ -81,6 +84,8 @@
     var mensaje = r.error || r.mensaje;
     if (r.resultado === 'permitido') mensaje = 'Muestra tu credencial al personal de vigilancia.';
     if (r.resultado === 'repetido') mensaje = 'Tu entrada ya quedó registrada a las ' + r.hora + '.';
+    if (noRegistrado) mensaje = 'El número ' + (r.dato || '') + ' no está registrado en el sistema. '
+                              + 'Revisa que esté bien escrito o acude con el personal de vigilancia.';
     poner('mensaje', mensaje);
 
     var img = document.getElementById('foto');
@@ -127,6 +132,7 @@
       return resp.json();
     }).then(function (r) {
       if (!r) return;
+      r.dato = dato;                        // para decir qué número no está registrado
       mostrar(r);
       if (r.resultado === 'permitido' && r.id_registro && r.id_persona) verificarRostro(r, rostro);
     })
@@ -261,6 +267,7 @@
   var umbral = 0.5;
   var candidato = null, repeticiones = 0, desconocidos = 0, buscando = false;
   var recientes = {};                       // número de control → momento de su último registro por rostro
+  var ultimoNoReconocido = 0;               // para no repetir la ficha roja mientras la misma persona sigue ahí
 
   function cargarImagen(src) {
     return new Promise(function (ok, mal) {
@@ -328,7 +335,17 @@
         }
       } else {
         candidato = null; repeticiones = 0;
-        if (++desconocidos === 3) avisoFacial('rostro no reconocido: escribe tu número de control.', 'error');
+        // Tres revisiones seguidas (unos 2 segundos) sin parecerse a nadie: ficha roja en pantalla.
+        // No se guarda en la bitácora porque no hay a quién registrar.
+        if (++desconocidos === 3) {
+          avisoFacial('rostro no reconocido: escribe tu número de control.', 'error');
+          if (Date.now() - ultimoNoReconocido > 15000) {
+            ultimoNoReconocido = Date.now();
+            mostrar({ resultado: 'denegado', titulo: 'ROSTRO NO RECONOCIDO', persona: 'No te encontramos en el sistema',
+                      mensaje: 'Tu rostro no está registrado o no se pudo reconocer. Escribe tu número de control '
+                             + 'o acude con el personal de vigilancia.' });
+          }
+        }
       }
     }).catch(function () {}).then(function () { buscando = false; });
   }
